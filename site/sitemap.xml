@@ -60,4 +60,16 @@
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/run-analysis-simplified.html</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/run-analysis-simplified.ipynb</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
 </urlset>
