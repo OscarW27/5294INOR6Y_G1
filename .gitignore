@@ -2,5 +2,10 @@
 data/**/*.parquet
 data/csv/
 data/**/.cache/
+
+# Endomondo HR dataset (download from https://mcauleylab.ucsd.edu/public_datasets/gdrive/fitrec/endomondoHR_proper.json)
+Analysis/Source/endomondoHR_proper.json
+Analysis/Cleaned/runs_min10.json
+
 __pycache__/
 .venv/

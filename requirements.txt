@@ -3,3 +3,6 @@ datasets>=2.19
 pandas
 numpy
 pyarrow
+matplotlib
+scipy
+scikit-learn

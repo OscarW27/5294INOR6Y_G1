@@ -61,50 +61,62 @@
 # RunFocus says something about what the person tried to achieve in the run based on many variables (see script)
 :RunFocus a owl:Class ;
     rdfs:label "Run Focus"@en ;
-    rdfs:comment "The type of a single run as assigned by k-means clustering (k=5) of run shapes: relative heart rate, relative speed, relative distance, number of speed surges, slow-time fraction, heart-rate range and climb per km, all relative to the athlete's own baseline (analysis/run_types in the dataset repository). Values are asserted from the clustering output (analysis/run_types/output/run_labels.csv), not derived from the summary metrics."@en .
+    rdfs:comment "The type of a single run as assigned by k-means clustering (k=2) of per-run features computed from the GPS and heart-rate track: duration, distance, average speed, altitude gain, mean and maximum heart rate, within-run speed variation, opening-pace ratio, split ratio, fraction of slow stretches and cardiac drift (Analysis/analysis/RunFocus.ipynb in the dataset repository). Clusters are named from their profile in Analysis/labelled/labelling.ipynb; values are asserted from the clustering output (data/labelled_dataset.json, the run focus of each workout), not derived from the summary metrics."@en .
 
-:EasyShort a :RunFocus ;
-    rdfs:label "Easy / short"@en ;
-    rdfs:comment "Short sessions at a slightly relaxed pace relative to the athlete's own average, with few speed surges (7,972 of 39,459 labeled runs)."@en .
-
-:LongSteady a :RunFocus ;
-    rdfs:label "Long & steady"@en ;
-    rdfs:comment "The longest runs relative to the athlete's own typical distance, at an even pace with few surges (11,861 of 39,459 labeled runs)."@en .
-
-:TempoHard a :RunFocus ;
-    rdfs:label "Tempo / hard"@en ;
-    rdfs:comment "Sustained hard running: highest relative heart rate (cluster mean 1.09 of the athlete's own baseline) and highest relative speed (1.14) (5,301 of 39,459 labeled runs)."@en .
-
-:FartlekVariable a :RunFocus ;
-    rdfs:label "Fartlek / variable"@en ;
-    rdfs:comment "Runs with many speed surges (cluster mean 5.7) at otherwise average speed and heart rate, mixing fast and easy stretches (10,412 of 39,459 labeled runs)."@en .
+:Continuous a :RunFocus ;
+    rdfs:label "Continuous"@en ;
+    rdfs:comment "Runs at an even, uninterrupted pace: few slow stretches (cluster median 0.03 of the run), low within-run speed variation (0.15) and a typical speed of 11.1 km/h. Largest run focus (56,722 of 69,992 labelled runs)."@en .
 
 :StopAndGo a :RunFocus ;
     rdfs:label "Stop-and-go"@en ;
-    rdfs:comment "Runs with the most surges (cluster mean 8.0), the highest slow-time fraction (0.21) and the lowest relative speed (3,913 of 39,459 labeled runs)."@en .
+    rdfs:comment "Runs broken up by stops or walking breaks: the highest fraction of slow stretches (cluster median 0.21), the highest within-run speed variation (0.34), the lowest speed (8.7 km/h) and more climbing (173 m vs 111 m median altitude gain) (13,270 of 69,992 labelled runs)."@en .
+
+# Run-focus classes of the earlier k=5 clustering. The current clustering no longer assigns them; they are kept,
+# deprecated, because site/summary.js and site/data/run_types.csv still use them.
+:EasyShort a :RunFocus ;
+    owl:deprecated true ;
+    rdfs:label "Easy / short"@en ;
+    rdfs:comment "Deprecated: from the earlier k=5 run clustering, not assigned by the current k=2 clustering. Short sessions at a slightly relaxed pace relative to the athlete's own average, with few speed surges."@en .
+
+:LongSteady a :RunFocus ;
+    owl:deprecated true ;
+    rdfs:label "Long & steady"@en ;
+    rdfs:comment "Deprecated: from the earlier k=5 run clustering, not assigned by the current k=2 clustering. The longest runs relative to the athlete's own typical distance, at an even pace with few surges."@en .
+
+:TempoHard a :RunFocus ;
+    owl:deprecated true ;
+    rdfs:label "Tempo / hard"@en ;
+    rdfs:comment "Deprecated: from the earlier k=5 run clustering, not assigned by the current k=2 clustering. Sustained hard running at the highest heart rate and speed relative to the athlete's own baseline."@en .
+
+:FartlekVariable a :RunFocus ;
+    owl:deprecated true ;
+    rdfs:label "Fartlek / variable"@en ;
+    rdfs:comment "Deprecated: from the earlier k=5 run clustering, not assigned by the current k=2 clustering. Runs with many speed surges at otherwise average speed and heart rate."@en .
 
 # Same approach as RunFocus but then generalized over the athlete's entire run history intended for comparison.
 :RunningPattern a owl:Class ;
     rdfs:label "Running Pattern"@en ;
-    rdfs:comment "An athlete-level running pattern found by k-means clustering of per-athlete aggregates (running frequency, typical distance and pace, speed-per-heartbeat efficiency, relative intensity, within-run speed variation, opening-pace ratio, cardiac drift, climb per km); see analysis/athlete_profiles/output in the dataset repository. A running pattern summarizes an athlete across all their workouts, unlike the workout-type classes above (recorded per session) and the per-run :RunFocus labels, which characterize a single session each."@en .
+    rdfs:comment "An athlete-level running pattern found by k-means clustering (k=2) of per-athlete aggregates of their runs (running frequency, typical and long-run distance, duration, pace, mean heart rate, relative intensity, speed-per-heartbeat efficiency, within-run speed variation, opening-pace ratio, fraction of slow stretches, cardiac drift, climb per km); see Analysis/analysis/Runningpattern.ipynb in the dataset repository. A running pattern summarizes an athlete across all their workouts, unlike the workout-type classes above (recorded per session) and the per-run :RunFocus labels, which characterize a single session each."@en .
 
 :EfficientConsistent a :RunningPattern ;
     rdfs:label "Efficient & consistent"@en ;
-    rdfs:comment "Athlete with above-average efficiency (typical cluster mean 8.0 km/h per 100 bpm), longer regular runs, low within-run speed variability and mild cardiac drift. Largest pattern (306 of 569 labelled athletes)."@en .
+    rdfs:comment "Athlete with above-average efficiency (cluster median 7.7 km/h per 100 bpm), more frequent (1.0 runs per week) and longer runs (11.0 km) at a faster pace (11.3 km/h), low within-run speed variability and mild cardiac drift (4.4%). Largest pattern (368 of 638 labelled athletes)."@en .
 
 :FastStarterDeveloping a :RunningPattern ;
     rdfs:label "Fast starter / developing"@en ;
-    rdfs:comment "Athlete with shorter, slower runs, pronounced heart-rate drift and an opening-pace ratio approaching or exceeding 1 (starts no slower than the rest of the run), at lower aerobic efficiency (216 of 569 labelled athletes)."@en .
+    rdfs:comment "Athlete with lower aerobic efficiency (cluster median 6.3 km/h per 100 bpm), less frequent (0.6 runs per week), shorter (9.0 km) and slower runs (9.5 km/h), a more uneven pace, more pronounced cardiac drift (6.3%) and an opening-pace ratio around 1 (starts no slower than the rest of the run) (270 of 638 labelled athletes)."@en .
 
+# Pattern of the earlier k=3 athlete clustering, no longer assigned by the current k=2 clustering.
 :IntervalHeavy a :RunningPattern ;
+    owl:deprecated true ;
     rdfs:label "Interval-heavy"@en ;
-    rdfs:comment "Athlete whose workouts include a large share of intensive sessions (cluster mean 0.35), at high relative intensity and low efficiency; smallest pattern (47 of 569 labelled athletes). Corresponds to the 'Interval-focused' cluster label in the analysis."@en .
+    rdfs:comment "Deprecated: from the earlier k=3 athlete clustering, not assigned by the current k=2 clustering. Athlete whose workouts include a large share of intensive sessions, at high relative intensity and low efficiency."@en .
 
 :hasRunningPattern a owl:ObjectProperty ;
     rdfs:domain :Athlete ;
     rdfs:range :RunningPattern ;
     rdfs:label "has running pattern"@en ;
-    rdfs:comment "Links an athlete to the running pattern assigned by the k-means clustering. Athletes with fewer than ten recorded runs are left unassigned in the analysis (see analysis/athlete_profiles/output/final_labels.csv)."@en .
+    rdfs:comment "Links an athlete to the running pattern assigned by the k-means clustering. Only athletes with at least ten recorded runs are clustered; athletes with missing or infinite aggregate features are left unassigned (see data/labelled_dataset.json, field running_pattern)."@en .
 
 # Sensor properties stored in the TelemetryPoint class coming from sosa
 :TelemetryPoint a owl:Class ;
@@ -135,7 +147,7 @@
     rdfs:domain :RunningWorkout ;
     rdfs:range :RunFocus ;
     rdfs:label "run focus"@en ;
-    rdfs:comment "Links a workout to its k-means run type from the clustering of run shapes. Runs without a time-series-derived label (727 of 40,186) are left unassigned."@en .
+    rdfs:comment "Links a workout to its k-means run focus from the clustering of per-run features (see data/labelled_dataset.json, the runs of each athlete). Only runs of athletes with at least ten recorded runs are labelled."@en .
 
 :hasWorkout a owl:ObjectProperty ;
     owl:inverseOf :performedBy ;
