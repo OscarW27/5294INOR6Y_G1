@@ -23,12 +23,13 @@
 
 <https://oscarw27.github.io/5294INOR6Y_G1/ontology> a owl:Ontology ;
     dcterms:title "Running workout ontology"@en ;
-    dcterms:description "A domain ontology modeling running workouts, intensity categories, summary metrics, athlete running patterns derived by k-means clustering, and time-series sensor observations from the Endomondo Heart Rate Prediction V2 dataset. Workout types are aligned with the Physical Activity Ontology (PACO, BioPortal) to support interoperability with clinical physical activity data."@en ;
-    owl:versionInfo "1.0"^^xsd:string ;
-    rdfs:seeAlso <https://huggingface.co/datasets/rricc22/endomondo-hr-prediction-v2> ;
+    dcterms:description "A domain ontology modeling running workouts, summary metrics, per-run run focus and athlete running patterns derived by k-means clustering, and time-series sensor observations from the Endomondo FitRec dataset (Ni, Muhlstein and McAuley, 2019). Duration and distance are linked to the Physical Activity Ontology (PACO, BioPortal) to support interoperability with clinical physical activity data."@en ;
+    owl:versionInfo "2.0"^^xsd:string ;
+    dcterms:modified "2026-11-30"^^xsd:date ;
+    rdfs:seeAlso <https://cseweb.ucsd.edu/~jmcauley/datasets/fitrec.html> ;
     owl:imports <http://www.w3.org/ns/sosa/> .
 
-# Based on the raw dataset (no ML), it uses the paco controlled vocabulary for workout intensity
+# Based on the raw dataset (no ML)
 :Athlete a owl:Class ;
     rdfs:subClassOf schema:Person ;
     rdfs:label "Athlete"@en ;
@@ -39,25 +40,6 @@
     rdfs:label "Running Workout"@en ;
     rdfs:comment "A recorded running session containing aggregate metrics and sequential telemetry points."@en .
 
-:RecoveryRun a owl:Class ;
-    rdfs:subClassOf :RunningWorkout ;
-    skos:closeMatch paco:Low ;
-    rdfs:label "Recovery Run"@en ;
-    rdfs:comment "A low-intensity running session categorized as RECOVERY."@en .
-
-:SteadyRun a owl:Class ;
-    rdfs:subClassOf :RunningWorkout ;
-    skos:closeMatch paco:Moderate ;
-    rdfs:label "Steady Run"@en ;
-    rdfs:comment "A moderate, consistent-pace running session categorized as STEADY."@en .
-
-:IntensiveRun a owl:Class ;
-    rdfs:subClassOf :RunningWorkout ;
-    skos:closeMatch paco:Vigorous ;
-    rdfs:label "Intensive Run"@en ;
-    rdfs:comment "A high-effort running session categorized as INTENSIVE."@en .
-
-# K-means classified workout type is only based on heart rate so this says something about effort
 # RunFocus says something about what the person tried to achieve in the run based on many variables (see script)
 :RunFocus a owl:Class ;
     rdfs:label "Run Focus"@en ;
@@ -71,32 +53,10 @@
     rdfs:label "Stop-and-go"@en ;
     rdfs:comment "Runs broken up by stops or walking breaks: the highest fraction of slow stretches (cluster median 0.21), the highest within-run speed variation (0.34), the lowest speed (8.7 km/h) and more climbing (173 m vs 111 m median altitude gain) (13,270 of 69,992 labelled runs)."@en .
 
-# Run-focus classes of the earlier k=5 clustering. The current clustering no longer assigns them; they are kept,
-# deprecated, because site/summary.js and site/data/run_types.csv still use them.
-:EasyShort a :RunFocus ;
-    owl:deprecated true ;
-    rdfs:label "Easy / short"@en ;
-    rdfs:comment "Deprecated: from the earlier k=5 run clustering, not assigned by the current k=2 clustering. Short sessions at a slightly relaxed pace relative to the athlete's own average, with few speed surges."@en .
-
-:LongSteady a :RunFocus ;
-    owl:deprecated true ;
-    rdfs:label "Long & steady"@en ;
-    rdfs:comment "Deprecated: from the earlier k=5 run clustering, not assigned by the current k=2 clustering. The longest runs relative to the athlete's own typical distance, at an even pace with few surges."@en .
-
-:TempoHard a :RunFocus ;
-    owl:deprecated true ;
-    rdfs:label "Tempo / hard"@en ;
-    rdfs:comment "Deprecated: from the earlier k=5 run clustering, not assigned by the current k=2 clustering. Sustained hard running at the highest heart rate and speed relative to the athlete's own baseline."@en .
-
-:FartlekVariable a :RunFocus ;
-    owl:deprecated true ;
-    rdfs:label "Fartlek / variable"@en ;
-    rdfs:comment "Deprecated: from the earlier k=5 run clustering, not assigned by the current k=2 clustering. Runs with many speed surges at otherwise average speed and heart rate."@en .
-
 # Same approach as RunFocus but then generalized over the athlete's entire run history intended for comparison.
 :RunningPattern a owl:Class ;
     rdfs:label "Running Pattern"@en ;
-    rdfs:comment "An athlete-level running pattern found by k-means clustering (k=2) of per-athlete aggregates of their runs (running frequency, typical and long-run distance, duration, pace, mean heart rate, relative intensity, speed-per-heartbeat efficiency, within-run speed variation, opening-pace ratio, fraction of slow stretches, cardiac drift, climb per km); see Analysis/analysis/Runningpattern.ipynb in the dataset repository. A running pattern summarizes an athlete across all their workouts, unlike the workout-type classes above (recorded per session) and the per-run :RunFocus labels, which characterize a single session each."@en .
+    rdfs:comment "An athlete-level running pattern found by k-means clustering (k=2) of per-athlete aggregates of their runs (running frequency, typical and long-run distance, duration, pace, mean heart rate, relative intensity, speed-per-heartbeat efficiency, within-run speed variation, opening-pace ratio, fraction of slow stretches, cardiac drift, climb per km); see Analysis/analysis/Runningpattern.ipynb in the dataset repository. A running pattern summarizes an athlete across all their workouts, unlike the per-run :RunFocus labels, which characterize a single session each."@en .
 
 :EfficientConsistent a :RunningPattern ;
     rdfs:label "Efficient & consistent"@en ;
@@ -105,12 +65,6 @@
 :FastStarterDeveloping a :RunningPattern ;
     rdfs:label "Fast starter / developing"@en ;
     rdfs:comment "Athlete with lower aerobic efficiency (cluster median 6.3 km/h per 100 bpm), less frequent (0.6 runs per week), shorter (9.0 km) and slower runs (9.5 km/h), a more uneven pace, more pronounced cardiac drift (6.3%) and an opening-pace ratio around 1 (starts no slower than the rest of the run) (270 of 638 labelled athletes)."@en .
-
-# Pattern of the earlier k=3 athlete clustering, no longer assigned by the current k=2 clustering.
-:IntervalHeavy a :RunningPattern ;
-    owl:deprecated true ;
-    rdfs:label "Interval-heavy"@en ;
-    rdfs:comment "Deprecated: from the earlier k=3 athlete clustering, not assigned by the current k=2 clustering. Athlete whose workouts include a large share of intensive sessions, at high relative intensity and low efficiency."@en .
 
 :hasRunningPattern a owl:ObjectProperty ;
     rdfs:domain :Athlete ;
@@ -130,7 +84,7 @@
 
 :Speed a sosa:ObservableProperty ;
     rdfs:label "Speed"@en ;
-    rdfs:comment "Instantaneous running speed measured in kilometers per hour (km/h)."@en .
+    rdfs:comment "Instantaneous running speed in kilometers per hour (km/h). The source has no reliable speed column, so it is derived from the GPS track: haversine distance / time between consecutive samples, clipped to 0-40 km/h and smoothed with a centred 5-sample rolling mean."@en .
 
 :Altitude a sosa:ObservableProperty ;
     rdfs:label "Altitude"@en ;
@@ -159,11 +113,6 @@
     rdfs:domain :RunningWorkout ;
     rdfs:range :TelemetryPoint ;
     rdfs:label "has telemetry point"@en .
-
-:pacoIntensity a owl:ObjectProperty ;
-    rdfs:domain :RunningWorkout ;
-    rdfs:label "PACO intensity"@en ;
-    rdfs:comment "Intensity of the session expressed on PACO's three-level scale (Low, Moderate, Vigorous), bridging the dataset's workout_type values to PACO."@en .
 
 #Datatype properties
 :userId a owl:DatatypeProperty ;
@@ -195,22 +144,20 @@
 :hrMin a owl:DatatypeProperty ;
     rdfs:domain :RunningWorkout ;
     rdfs:range xsd:float ;
-    rdfs:label "minimum heart rate (BPM)"@en .
+    rdfs:label "minimum heart rate (BPM)"@en ;
+    rdfs:comment "Lowest heart-rate sample of the run. Values outside 30-220 bpm are sensor glitches and are left empty on the website."@en .
 
 :hrMax a owl:DatatypeProperty ;
     rdfs:domain :RunningWorkout ;
     rdfs:range xsd:float ;
-    rdfs:label "maximum heart rate (BPM)"@en .
+    rdfs:label "maximum heart rate (BPM)"@en ;
+    rdfs:comment "Highest heart-rate sample of the run. Values outside 30-220 bpm are sensor glitches and are left empty on the website."@en .
 
 :speedMean a owl:DatatypeProperty ;
     rdfs:domain :RunningWorkout ;
     rdfs:range xsd:float ;
-    rdfs:label "mean speed (km/h)"@en .
-
-:speedMax a owl:DatatypeProperty ;
-    rdfs:domain :RunningWorkout ;
-    rdfs:range xsd:float ;
-    rdfs:label "maximum speed (km/h)"@en .
+    rdfs:label "mean speed (km/h)"@en ;
+    rdfs:comment "GPS distance of the run divided by its duration (workouts.csv speed_mean)."@en .
 
 :altitudeGain a owl:DatatypeProperty ;
     rdfs:domain :RunningWorkout ;
@@ -221,7 +168,7 @@
     rdfs:domain :TelemetryPoint ;
     rdfs:range xsd:nonNegativeInteger ;
     rdfs:label "sequence index"@en ;
-    rdfs:comment "Zero-based position (0 to 499) of the observation within the resampled workout array."@en .
+    rdfs:comment "Zero-based position (0 to 499) of the sample within the workout's 500-sample series."@en .
 
 #Dashboard KPI's
 :ZoneSource a owl:Class ;
@@ -295,44 +242,46 @@
     rdfs:label "heart rate drift (%)"@en ;
     rdfs:comment "Change of the heart-rate-to-speed ratio from the first to the second half of the run (time series only)."@en .
 
-# Example Instance Data (Mapped from One Dataset Row)
+# Example Instance Data (mapped from one real run in data/labelled_dataset.json)
 
-:Athlete_104 a :Athlete ;
-    :userId 104 .
+:Athlete_3083777 a :Athlete ;
+    :userId 3083777 ;
+    :hasRunningPattern :EfficientConsistent ;
+    :hasWorkout :Workout_633683978 .
 
-:Workout_58291 a :SteadyRun ;
-    :workoutId 58291 ;
-    :performedBy :Athlete_104 ;
-    :pacoIntensity paco:Moderate ;
-    :distanceKm "8.6"^^xsd:float ;
-    :durationMinutes "45.5"^^xsd:float ;
-    :hrMean "154.2"^^xsd:float ;
-    :hrStd "8.6"^^xsd:float ;
-    :hrMin "118.0"^^xsd:float ;
-    :hrMax "171.0"^^xsd:float ;
-    :speedMean "11.4"^^xsd:float ;
-    :speedMax "13.8"^^xsd:float ;
-    :altitudeGain "92.0"^^xsd:float ;
-    :hasTelemetryPoint :Point_58291_0 .
+:Workout_633683978 a :RunningWorkout ;
+    :workoutId 633683978 ;
+    :performedBy :Athlete_3083777 ;
+    :runFocus :StopAndGo ;
+    :startDate "2015-11-17"^^xsd:date ;
+    :distanceKm "10.001"^^xsd:float ;
+    :durationMinutes "51.933"^^xsd:float ;
+    :hrMean "168.872"^^xsd:float ;
+    :hrStd "14.166"^^xsd:float ;
+    :hrMin "77.0"^^xsd:float ;
+    :hrMax "181.0"^^xsd:float ;
+    :speedMean "11.554"^^xsd:float ;
+    :altitudeGain "98.4"^^xsd:float ;
+    :hasTelemetryPoint :Point_633683978_0 .
 
-:Point_58291_0 a :TelemetryPoint ;
+:Point_633683978_0 a :TelemetryPoint ;
     :sequenceIndex 0 ;
-    sosa:phenomenonTime "2019-04-10T07:30:00Z"^^xsd:dateTime ;
-    sosa:hasMember :Obs_58291_0_HR ,
-                   :Obs_58291_0_Speed ,
-                   :Obs_58291_0_Alt .
+    sosa:phenomenonTime "2015-11-17T13:39:09Z"^^xsd:dateTime ;
+    sosa:hasMember :Obs_633683978_0_HR ,
+                   :Obs_633683978_0_Speed ,
+                   :Obs_633683978_0_Alt .
 
-:Obs_58291_0_HR a sosa:Observation ;
+:Obs_633683978_0_HR a sosa:Observation ;
     sosa:observedProperty :HeartRate ;
-    sosa:hasSimpleResult "122.0"^^xsd:float ;
+    sosa:hasSimpleResult "77.0"^^xsd:float ;
     qudt:unit unit:BEAT-PER-MIN .
 
-:Obs_58291_0_Speed a sosa:Observation ;
+:Obs_633683978_0_Speed a sosa:Observation ;
     sosa:observedProperty :Speed ;
-    sosa:hasSimpleResult "10.2"^^xsd:float ;
+    sosa:hasSimpleResult "8.65"^^xsd:float ;
     qudt:unit unit:KM-PER-HR .
 
-:Obs_58291_0_Alt a sosa:Observation ;
+:Obs_633683978_0_Alt a sosa:Observation ;
     sosa:observedProperty :Altitude ;
-    sosa:hasSimpleResult "14.5"^^xsd:float ;
+    sosa:hasSimpleResult "87.6"^^xsd:float ;
     qudt:unit unit:M .

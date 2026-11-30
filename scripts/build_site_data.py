@@ -1,43 +1,71 @@
-"""Convert the Endomondo parquet files into small CSV files for the website.
+"""Build the website's CSV files from the labelled dataset in data/.
 
-Run from the repo root after scripts/download_data.py:
+The website is built ONLY from data/labelled_dataset.json (written by
+Analysis/labelled/labelling.ipynb). Run from the repo root:
 
     python scripts/build_site_data.py
-    python scripts/build_site_data.py --per-type 100   # more example workouts
 
 Writes to site/data/:
 
-    workouts.csv     one row per workout (no time series), ~40k rows
-    users.csv        one row per athlete with aggregate stats
-    timeseries.csv   full time series for a small, stratified sample of workouts
-                     (long format: one row per workout per timestep)
+    workouts.csv     one row per run: summary metrics + run focus (k-means label)
+    users.csv        one row per athlete: aggregate stats + running pattern (k-means label)
+    timeseries.csv   full time series of the sampled runs that carry one in the dataset
+                     (long format: one row per run per sample)
 """
 
-import argparse
+import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "data" / "endomondo-hr-prediction-v2" / "dataset.parquet"
+SRC = ROOT / "data" / "labelled_dataset.json"
 OUT = ROOT / "site" / "data"
 
-SCALAR_COLS = [
-    "workout_id", "user_id", "split", "workout_type", "duration_min", "data_points",
-    "hr_mean", "hr_std", "hr_min", "hr_max", "speed_mean", "speed_max", "altitude_gain",
-]
+# dataset field -> site column (order = column order of workouts.csv)
+RUN_COLUMNS = {
+    "duration_min": "duration_min",
+    "hr_mean": "hr_mean",
+    "hr_std": "hr_std",
+    "hr_min": "hr_min",
+    "hr_max": "hr_max",
+    "speed_kmh": "speed_mean",
+    "altitude_gain_m": "altitude_gain",
+    "distance_km": "distance_km",
+    "run_focus": "run_focus",
+}
 
 
-def build_workouts(df: pd.DataFrame) -> pd.DataFrame:
-    w = df[SCALAR_COLS].copy()
-    start = df["timestamp"].map(lambda ts: ts[0] if len(ts) else np.nan)
-    w.insert(4, "start_date", pd.to_datetime(start, unit="s").dt.strftime("%Y-%m-%d"))
-    w["distance_km"] = w["speed_mean"] * w["duration_min"] / 60
-    return w.round(2)
+# Heart-rate values outside this range are sensor glitches (the cleaned data has e.g. -2604 or 255 bpm).
+# They are left empty on the site, so one glitch cannot set a runner's reference max HR or HR zones.
+HR_PLAUSIBLE = (30, 220)
 
 
-def build_users(w: pd.DataFrame) -> pd.DataFrame:
+def blank_implausible_hr(w: pd.DataFrame) -> pd.DataFrame:
+    lo, hi = HR_PLAUSIBLE
+    bad_min, bad_max = ~w["hr_min"].between(lo, hi), ~w["hr_max"].between(lo, hi)
+    bad_mean = ~w["hr_mean"].between(lo, hi)
+    w.loc[bad_min, "hr_min"] = None
+    w.loc[bad_max, "hr_max"] = None
+    w.loc[bad_mean, "hr_mean"] = None
+    w.loc[bad_min | bad_max | bad_mean, "hr_std"] = None   # a glitch also inflates the spread
+    print(f"  implausible HR blanked: hr_min {bad_min.sum():,}, hr_max {bad_max.sum():,}, "
+          f"hr_mean {bad_mean.sum():,} of {len(w):,} runs")
+    return w
+
+
+def build_workouts(athletes: dict) -> pd.DataFrame:
+    rows = []
+    for user_id, athlete in athletes.items():
+        for workout_id, run in athlete["runs"].items():
+            row = {"workout_id": int(workout_id), "user_id": int(user_id), "start_date": run["date"][:10]}
+            row.update({col: run.get(field) for field, col in RUN_COLUMNS.items()})
+            rows.append(row)
+    w = pd.DataFrame(rows).sort_values(["user_id", "start_date", "workout_id"])
+    return blank_implausible_hr(w).round(2)
+
+
+def build_users(w: pd.DataFrame, athletes: dict) -> pd.DataFrame:
     u = w.groupby("user_id").agg(
         workouts=("workout_id", "size"),
         total_km=("distance_km", "sum"),
@@ -48,47 +76,46 @@ def build_users(w: pd.DataFrame) -> pd.DataFrame:
         first_date=("start_date", "min"),
         last_date=("start_date", "max"),
     )
+    u["running_pattern"] = [athletes[str(uid)]["running_pattern"] for uid in u.index]
     return u.reset_index().sort_values("workouts", ascending=False).round(2)
 
 
-def build_timeseries(df: pd.DataFrame, per_type: int, seed: int) -> pd.DataFrame:
-    sample = (
-        df.groupby("workout_type", group_keys=False)
-        .apply(lambda g: g.sample(min(per_type, len(g)), random_state=seed))
-    )
-    rows = []
-    for r in sample.itertuples():
-        ts = np.asarray(r.timestamp, dtype="int64")
-        rows.append(pd.DataFrame({
-            "workout_id": r.workout_id,
-            "t_min": (ts - ts[0]) / 60,
-            "heart_rate": r.heart_rate,
-            "speed": r.speed,
-            "altitude": r.altitude,
-        }))
-    return pd.concat(rows, ignore_index=True).round(2)
+def build_timeseries(athletes: dict) -> pd.DataFrame:
+    parts = []
+    for athlete in athletes.values():
+        for workout_id, run in athlete["runs"].items():
+            s = run.get("series")
+            if s:
+                parts.append(pd.DataFrame({
+                    "workout_id": int(workout_id),
+                    "t_min": s["t_min"],
+                    "heart_rate": s["heart_rate"],
+                    "speed": s["speed_kmh"],
+                    "altitude": s["altitude"],
+                }))
+    ts = pd.concat(parts, ignore_index=True)
+    ok = ts["heart_rate"].between(*HR_PLAUSIBLE)
+    print(f"  implausible HR samples dropped from the time series: {(~ok).sum():,} of {len(ts):,}")
+    return ts[ok].round(2)
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--per-type", type=int, default=40, help="example workouts per workout type (default 40)")
-    p.add_argument("--seed", type=int, default=42)
-    args = p.parse_args()
-
     if not SRC.exists():
-        raise SystemExit(f"{SRC} not found. Run: python scripts/download_data.py")
+        raise SystemExit(f"{SRC} not found. Run Analysis/labelled/labelling.ipynb first.")
 
     print(f"Reading {SRC.relative_to(ROOT)} ...")
-    df = pd.read_parquet(SRC)
+    athletes = json.loads(SRC.read_text())["athletes"]
     OUT.mkdir(parents=True, exist_ok=True)
 
-    workouts = build_workouts(df)
+    workouts = build_workouts(athletes)
     outputs = {
         "workouts.csv": workouts,
-        "users.csv": build_users(workouts),
-        "timeseries.csv": build_timeseries(df, args.per_type, args.seed),
+        "users.csv": build_users(workouts, athletes),
+        "timeseries.csv": build_timeseries(athletes),
     }
     for name, table in outputs.items():
+        # The site's CSV parser does not handle quoted fields, so no value may contain a comma.
+        assert not table.astype(str).apply(lambda c: c.str.contains(",")).any().any(), f"comma in {name}"
         path = OUT / name
         table.to_csv(path, index=False)
         print(f"  {name:<15} {len(table):>8,} rows  {path.stat().st_size / 1e6:6.1f} MB")

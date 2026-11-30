@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RunTracker (Prototype)</title>
-<link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/components.css">
-<script src="sidebar.js"></script>
+<link rel="stylesheet" href="css/tokens.css?v=20261130">
+<link rel="stylesheet" href="css/components.css?v=20261130">
+<script src="sidebar.js?v=20261130"></script>
 <script id="auth-gate">
 // No sidebar until a role is picked; set before the first paint so the login screen never flashes it.
 try { if (!localStorage.getItem("runtracker_session")) document.documentElement.classList.add("logged-out"); }
@@ -71,7 +71,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
         <h3>Search runs</h3>
         <button type="button" id="run-search-close" class="btn btn--primary" style="margin-top:0">Close</button>
       </div>
-      <input type="search" id="run-search-input" class="text-input" placeholder="Runner id, type (intense/steady/recovery) or value (e.g. 45 min, 8.2 km)" aria-label="Search runs">
+      <input type="search" id="run-search-input" class="text-input" placeholder="Runner id, run focus (continuous/stop-and-go) or value (e.g. 45 min, 8.2 km)" aria-label="Search runs">
       <div id="run-search-count"></div>
       <ul id="run-search-list" class="run-list"></ul>
     </div>
@@ -104,7 +104,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 </div>
 
-<script src="summary.js"></script>
+<script src="summary.js?v=20261130"></script>
 <script>
 // ---------- fake auth (no real backend) ----------
 var SESSION_KEY = "runtracker_session";
@@ -249,14 +249,10 @@ function loadWorkouts() {
       return r.text();
     })
     .then(function (text) {
+      // Each row carries its run focus (k-means label) in the run_focus column.
       workoutRows = RunSummary.parseCsv(text);
       if (!workoutRows.length) throw new Error("no rows in file");
-      // Per-run k-means labels (analysis/run_types) for the focus sentence.
-      // Optional: the dashboard still works without them (no focus shown).
-      var labels = fetch("data/run_types.csv")
-        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
-        .then(function (t) { RunSummary.setRunTypes(RunSummary.parseCsv(t)); });
-      return labels.catch(function () {}).then(function () { return workoutRows; });
+      return workoutRows;
     });
 }
 
@@ -373,7 +369,7 @@ function zonesEl(zones) {
   });
   var legend = el("div", "zone-legend");
   legend.appendChild(document.createTextNode("Zones: "));
-  [["Recovery", "badge-intensity--recovery"], ["Steady", "badge-intensity--steady"], ["Intensive", "badge-intensity--intensive"]].forEach(function (b) {
+  [["Low", "badge-intensity--recovery"], ["Moderate", "badge-intensity--steady"], ["High", "badge-intensity--intensive"]].forEach(function (b) {
     legend.appendChild(document.createTextNode(" "));
     legend.appendChild(el("em", "badge-intensity " + b[1], b[0]));
   });
@@ -511,11 +507,13 @@ function weekZonesChart(wz) {
   var tip = el("div", "chart-tip");
   tip.hidden = true;
   var slot = pw / wz.weeks.length, bw = Math.min(24, slot * 0.6), GAP = 2;
+  // Narrow (phone) charts: label every other week (always the latest) and leave rest weeks empty, so labels do not collide.
+  var narrow = slot < 40, last = wz.weeks.length - 1;
   wz.weeks.forEach(function (w, i) {
     var cx = m.l + slot * (i + 0.5), x0 = cx - bw / 2;
-    svg.appendChild(svgText(cx, base + 15, w.label.slice(5), "middle"));
+    if (!narrow || (last - i) % 2 === 0) svg.appendChild(svgText(cx, base + 15, w.label.slice(5), "middle"));
     svg.appendChild(svgText(cx, base + 29, SOURCE_SHORT[w.source], "middle"));
-    if (!w.runs) { svg.appendChild(svgText(cx, base - 6, "rest", "middle")); return; }
+    if (!w.runs) { if (!narrow) svg.appendChild(svgText(cx, base - 6, "rest", "middle")); return; }
     var parts = [["low", "seg-low"], ["mod", "seg-mod"], ["high", "seg-high"]].filter(function (p) { return w[p[0]] * ph >= 0.5; });
     var y0 = base, marks = [];
     parts.forEach(function (p, j) {
@@ -598,14 +596,31 @@ function strainScatterChart(sc) {
   svg.appendChild(svgText(m.l + 6, m.t + 14, "flag zone", "start"));
   var tip = el("div", "chart-tip");
   tip.hidden = true;
-  var order = { earlier: 0, latest: 1 }, newest = pts[pts.length - 1];
+  var order = { earlier: 0, latest: 1 }, newest = pts[pts.length - 1], placed = [];
+  // Point labels must not overlap: try above-right, then below; skip the label if both collide (the dot,
+  // its tooltip and the table view still carry the value). Near the right edge the label goes left of the dot.
+  function placeLabel(cx, cy, text) {
+    var w = text.length * 6.6 + 4, h = 13, right = cx + 8 + w <= W - m.r;
+    var x = right ? cx + 8 : cx - 8 - w;
+    var spots = [cy - 7, cy + 16];
+    for (var i = 0; i < spots.length; i++) {
+      var box = { x: x, y: spots[i] - h + 2, w: w, h: h };
+      var hit = placed.some(function (b) { return box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h; });
+      if (!hit) { placed.push(box); return { x: right ? x : x + w, y: spots[i], anchor: right ? "start" : "end" }; }
+    }
+    return null;
+  }
+  // Labels are placed newest first so the latest run keeps its label when space is short.
+  var labelAt = {};
+  [newest].concat(pts.filter(function (p) { return p.flag && p !== newest; }).reverse()).forEach(function (p) {
+    var text = p.flag ? "flag " + signedStr(p.resid) : p === newest ? "latest run" : "";
+    if (text) { var spot = placeLabel(X(p.speed), Y(p.hr), text); if (spot) labelAt[p.id] = { spot: spot, text: text }; }
+  });
   pts.slice().sort(function (a, b) { return (order[a.group] + (a.flag ? 1 : 0)) - (order[b.group] + (b.flag ? 1 : 0)); }).forEach(function (p) {
     var cx = X(p.speed), cy = Y(p.hr);
     // Flagged dots are larger and labelled: red vs the focus green is close for protan readers.
     var dot = svgEl("circle", { cx: cx, cy: cy, r: p.flag ? 6.5 : 4.5 }, "mark dot " + (p.flag ? "dot--flag" : "dot--" + p.group));
     svg.appendChild(dot);
-    var label = p.flag ? "flag " + signedStr(p.resid) : p === newest ? "latest run" : "";
-    if (label) svg.appendChild(svgText(cx + 8, cy - 7, label, "start", "strong"));
     var hit = svgEl("circle", { cx: cx, cy: cy, r: 12, tabindex: 0,
       "aria-label": p.date + ": HR " + Math.round(p.hr) + " bpm at " + fmt1(p.speed) + " km/h, " + signedStr(p.resid) + " bpm vs expected" }, "hit");
     attachTip(wrap, tip, hit, [dot], [
@@ -615,6 +630,11 @@ function strainScatterChart(sc) {
       p.group === "latest" ? "One of the latest " + nLatest + " runs" : "Earlier run (baseline)"
     ], cx, cy, W);
     svg.appendChild(hit);
+  });
+  // Point labels last, so no dot is drawn over them.
+  Object.keys(labelAt).forEach(function (id) {
+    var lab = labelAt[id];
+    svg.appendChild(svgText(lab.spot.x, lab.spot.y, lab.text, lab.spot.anchor, "strong halo"));
   });
   wrap.appendChild(svg);
   wrap.appendChild(tip);

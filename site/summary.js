@@ -1,15 +1,8 @@
-// Random run summary: maps a workouts.csv row to ontology-style triples
-// (docs/ontology/version1.ttl, prefix endo:) and builds one sentence from them.
+// Run summary: maps a workouts.csv row to ontology-style triples
+// (site/ontology.ttl, written here with prefix endo:) and builds one sentence from them.
 // Plain JS, no libraries. Works in the browser (globals) and in Node (module.exports).
 (function (root) {
   "use strict";
-
-  // CSV workout_type -> ontology class (+ label from rdfs:label)
-  var TYPE_TO_CLASS = {
-    RECOVERY:  { cls: "RecoveryRun",  label: "recovery run",  opener: "an easy recovery run",  effort: "you were taking it easy" },
-    STEADY:    { cls: "SteadyRun",    label: "steady run",    opener: "a steady run",          effort: "you were working at a steady pace" },
-    INTENSIVE: { cls: "IntensiveRun", label: "intensive run", opener: "a hard run",            effort: "you were working hard" }
-  };
 
   // CSV column -> ontology datatype property
   var COLUMN_TO_PREDICATE = {
@@ -19,54 +12,24 @@
     hr_min:        "hrMin",
     hr_max:        "hrMax",
     speed_mean:    "speedMean",
-    speed_max:     "speedMax",
     altitude_gain: "altitudeGain",
-    // Not in version1.ttl; kept as an extension predicate so distance can be shown.
     distance_km:   "distanceKm"
   };
 
-  // Run focus: per-run labels from the k-means clustering of run shapes
-  // (analysis/run_types, k=5; clustering output served as data/run_types.csv).
-  // The label is ML-found data keyed by workout_id, not computed from summary
-  // metrics; runs without a label (727 of 40,186) get no focus sentence.
-  var RUN_TYPE_TO_KEY = {
-    "Easy / short":       "EasyShort",
-    "Long & steady":      "LongSteady",
-    "Tempo / hard":       "TempoHard",
-    "Fartlek / variable": "FartlekVariable",
-    "Stop-and-go":        "StopAndGo"
-  };
-  var RUN_TYPE_BY_ID = {};
-  function setRunTypes(rows) {
-    RUN_TYPE_BY_ID = {};
-    (rows || []).forEach(function (row) {
-      var key = RUN_TYPE_TO_KEY[row.run_type];
-      if (key) RUN_TYPE_BY_ID[Number(row.workout_id)] = key;
-    });
-  }
-
-  var FOCUS_TEXT = {
-    EasyShort: {
-      short: "easy / short",
-      plain: "Overall it was an easy, short run: a relaxed pace and a modest distance, the kind of session that keeps you moving between harder days."
+  // Run focus: per-run k-means label (CSV run_focus = rdfs:label of the :RunFocus individual,
+  // from data/labelled_dataset.json). ML-found data, not computed from the summary metrics.
+  var FOCUS = {
+    "Continuous": {
+      key: "Continuous", short: "continuous",
+      plain: "Overall it was a continuous run: you kept moving at an even pace, with hardly any slow stretches."
     },
-    LongSteady: {
-      short: "long & steady",
-      plain: "Overall it was a long, steady run: you settled into an even rhythm and covered a good distance."
-    },
-    TempoHard: {
-      short: "tempo / hard",
-      plain: "Overall it was a tempo run: you pushed harder than your usual pace and kept it going, which really asks of the heart."
-    },
-    FartlekVariable: {
-      short: "fartlek / variable",
-      plain: "Overall it was a varied run: your speed went up and down a lot, like a fartlek mixing fast and easy stretches."
-    },
-    StopAndGo: {
-      short: "stop-and-go",
-      plain: "Overall it was a stop-and-go run: a low average speed with plenty of slow stretches, like walk breaks or a wandering route."
+    "Stop-and-go": {
+      key: "StopAndGo", short: "stop-and-go",
+      plain: "Overall it was a stop-and-go run: your pace was broken up by slow stretches, like walk breaks, traffic lights or a wandering route."
     }
   };
+  var FOCUS_BY_KEY = {};
+  Object.keys(FOCUS).forEach(function (label) { FOCUS_BY_KEY[FOCUS[label].key] = FOCUS[label]; });
 
   // Parse workouts.csv (no quoted fields) into an array of row objects.
   function parseCsv(text) {
@@ -85,14 +48,14 @@
 
   // Row -> array of {s, p, o} plain-object triples.
   function rowToTriples(row) {
-    var cls = TYPE_TO_CLASS[row.workout_type];
-    if (!cls) return null;
     var s = "endo:Workout_" + row.workout_id;
     var triples = [
-      { s: s, p: "rdf:type", o: "endo:" + cls.cls },
+      { s: s, p: "rdf:type", o: "endo:RunningWorkout" },
       { s: s, p: "workoutId", o: Number(row.workout_id) },
       { s: s, p: "performedBy", o: "endo:Athlete_" + row.user_id }
     ];
+    var focus = FOCUS[row.run_focus];
+    if (focus) triples.push({ s: s, p: "runFocus", o: "endo:" + focus.key });
     Object.keys(COLUMN_TO_PREDICATE).forEach(function (col) {
       var v = parseFloat(row[col]);
       if (!isNaN(v)) triples.push({ s: s, p: COLUMN_TO_PREDICATE[col], o: v });
@@ -105,25 +68,23 @@
     return undefined;
   }
 
-  function classInfo(triples) {
-    var name = String(obj(triples, "rdf:type")).replace("endo:", "");
-    for (var k in TYPE_TO_CLASS) if (TYPE_TO_CLASS[k].cls === name) return TYPE_TO_CLASS[k];
-    return { cls: name, label: name, opener: "a run", effort: "you were making an effort" };
+  // Run focus of a run (from its runFocus triple), or undefined for an unlabelled run.
+  function focusOf(triples) {
+    var o = obj(triples, "runFocus");
+    return o === undefined ? undefined : FOCUS_BY_KEY[String(o).replace("endo:", "")];
   }
 
   function round(n, d) { var f = Math.pow(10, d); return Math.round(n * f) / f; }
 
   // mode: "Beginner" | "Expert"
   function buildSummary(triples, mode) {
-    var info = classInfo(triples);
     var dur = obj(triples, "durationMinutes");
     var dist = obj(triples, "distanceKm");
     var hrMean = obj(triples, "hrMean");
     var hrStd = obj(triples, "hrStd");
     var spd = obj(triples, "speedMean");
     var up = obj(triples, "altitudeGain");
-    var focusName = RUN_TYPE_BY_ID[obj(triples, "workoutId")];
-    var focus = focusName ? FOCUS_TEXT[focusName] : undefined;
+    var focus = focusOf(triples);
 
     if (mode === "Expert") {
       var parts = [];
@@ -132,23 +93,22 @@
       }
       if (spd !== undefined) parts.push("speed mean " + round(spd, 1) + " km/h");
       if (up !== undefined) parts.push("ascent " + Math.round(up) + " m");
-      if (focus) parts.push("focus: " + focus.short);
-      var head = info.cls + (dist !== undefined ? " " + round(dist, 1) + " km" : "") +
+      var head = (focus ? focus.key : "RunningWorkout") + (dist !== undefined ? " " + round(dist, 1) + " km" : "") +
         (dur !== undefined ? " / " + Math.round(dur) + " min" : "");
       return head + (parts.length ? "; " + parts.join(", ") : "") + ".";
     }
 
     // Beginner: plain words, explain terms, flowing sentences.
-    var s = "That was " + info.opener;
+    var s;
     if (dist !== undefined && dur !== undefined) {
-      s += ": " + round(dist, 1) + " km in " + Math.round(dur) + " minutes. ";
+      s = "You ran " + round(dist, 1) + " km in " + Math.round(dur) + " minutes. ";
     } else if (dur !== undefined) {
-      s += ", and it took " + Math.round(dur) + " minutes. ";
+      s = "You ran for " + Math.round(dur) + " minutes. ";
     } else {
-      s += ". ";
+      s = "You went for a run. ";
     }
     if (hrMean !== undefined) {
-      s += "Your heart rate stayed around " + Math.round(hrMean) + " beats per minute, which tells us " + info.effort + ". ";
+      s += "Your heart rate stayed around " + Math.round(hrMean) + " beats per minute. ";
     }
     if (up !== undefined && up >= 1) {
       s += "Along the way you climbed about " + Math.round(up) + " metres uphill. ";
@@ -158,18 +118,17 @@
   }
 
   // ---- run history / search helpers (all derived from triples) ----
-  var CLASS_TO_SHORT = { RecoveryRun: "recovery", SteadyRun: "steady", IntensiveRun: "intense" };
 
-  // Triples -> { id, athlete, label, minutes, km } (minutes/km may be null).
+  // Triples -> { id, athlete, cls, label, minutes, km } (minutes/km may be null).
   function runInfo(triples) {
-    var cls = String(obj(triples, "rdf:type")).replace("endo:", "");
+    var focus = focusOf(triples);
     var dur = obj(triples, "durationMinutes");
     var dist = obj(triples, "distanceKm");
     return {
       id: obj(triples, "workoutId"),
       athlete: String(obj(triples, "performedBy")).replace("endo:Athlete_", ""),
-      cls: cls,
-      label: CLASS_TO_SHORT[cls] || cls,
+      cls: focus ? focus.key : "RunningWorkout",
+      label: focus ? focus.short : "run",
       minutes: dur === undefined ? null : Math.round(dur),
       km: dist === undefined ? null : round(dist, 1)
     };
@@ -209,7 +168,7 @@
   }
 
   // =====================================================================
-  // Running dashboard KPIs (docs/running_dashboard_kpis.json), one runner at a time.
+  // Running dashboard KPIs (data/running_dashboard_kpis.json), one runner at a time.
   // All maths uses the REAL start_date / duration / HR columns of workouts.csv (and
   // timeseries.csv when the workout is in it) - never the fabricated run-history timestamps.
   //
@@ -771,7 +730,7 @@
 
   // Reasoning popups: bib keys match site/sources.bib (the /sources page anchors on these keys).
   var SOURCES = {
-    endomondo_hr_v2: { cite: "Riccardo (2026)", title: "Endomondo Heart Rate Prediction Dataset V2 (the data on this dashboard)", link: "https://huggingface.co/datasets/rricc22/endomondo-hr-prediction-v2" },
+    Ni2019: { cite: "Ni et al. (2019)", title: "Modeling heart rate and activity data for personalized fitness recommendation (FitRec: the Endomondo data on this dashboard)", link: "https://doi.org/10.1145/3308558.3313643" },
     Lee2014: { cite: "Lee et al. (2014)", title: "Leisure-time running reduces all-cause and cardiovascular mortality risk", link: "https://doi.org/10.1016/j.jacc.2014.04.058" },
     who2024: { cite: "World Health Organization (2024)", title: "Nearly 1.8 billion adults at risk of disease from not doing enough physical activity", link: "https://www.who.int/news/item/26-06-2024-nearly-1.8-billion-adults-at-risk-of-disease-from-not-doing-enough-physical-activity/" },
     strava2025: { cite: "Strava (2025)", title: "Year in Sport trend report 2025 (industry report)", link: "https://press.strava.com/articles/strava-releases-12th-annual-year-in-sport-trend-report-2025" },
@@ -796,7 +755,7 @@
         "People who are new to self-tracking lose interest when data is complex or feels unrelated to their daily life (Rapp & Cena, 2016), so this is one plain number per week. Pereira et al. (2021) review the psychological and behavioural factors linked to recreational running, which is why the beginner view is about the running habit and not about performance."
       ],
       caveat: "The health studies describe groups of people and cannot predict what will happen to one runner. A week here is a calendar week (Monday to Sunday) with at least one run.",
-      sources: ["Lee2014", "who2024", "strava2025", "Rapp2016", "Pereira2021", "endomondo_hr_v2"]
+      sources: ["Lee2014", "who2024", "strava2025", "Rapp2016", "Pereira2021", "Ni2019"]
     },
     simple_session_summaries: {
       why: [
@@ -805,7 +764,7 @@
         "People without self-tracking experience need data in plain, meaningful terms (Rapp & Cena, 2016), so units and terms such as pace are explained in words."
       ],
       caveat: "Pace comes from the average speed of the run (60 ÷ km/h), so pauses and hills are averaged out.",
-      sources: ["karahanoglu2021", "janssen2020", "Rapp2016", "endomondo_hr_v2"]
+      sources: ["karahanoglu2021", "janssen2020", "Rapp2016", "Ni2019"]
     },
     training_intensity_distribution: {
       why: [
@@ -814,7 +773,7 @@
         "Heart rate from a wearable is a practical way to measure how hard a run was for your body outside the lab (Seshadri et al., 2019), so the zones are based on heart rate."
       ],
       caveat: "Zones are a share of the highest heart rate recorded for you (at least 170 bpm), not lab-tested thresholds, so they are rough. For runs without a heart-rate time series the zones are estimated from the run's average and spread; in our check that estimate was off by about 6 to 10 percentage points. Under each week the chart shows where its zones came from.",
-      sources: ["seiler2010", "kenneally2018", "Seshadri2019", "endomondo_hr_v2"]
+      sources: ["seiler2010", "kenneally2018", "Seshadri2019", "Ni2019"]
     },
     internal_vs_external_load_coupling: {
       why: [
@@ -823,7 +782,7 @@
         "Wearable sensors make this heart-rate measure available on every run (Seshadri et al., 2019)."
       ],
       caveat: "Hills, heat and wind also raise heart rate, which is why ascent per kilometre is shown alongside. Correlations from a handful of runs are unstable.",
-      sources: ["Bourdon2017", "halson2014", "Seshadri2019", "endomondo_hr_v2"]
+      sources: ["Bourdon2017", "halson2014", "Seshadri2019", "Ni2019"]
     },
     periodized_load_progression: {
       why: [
@@ -832,7 +791,7 @@
         "Load is minutes multiplied by a zone weight (1 low, 2 moderate, 3 high). This simple heart-rate score is our choice and needs no resting heart rate."
       ],
       caveat: "The 0.8 to 1.3 'balanced' band is a common rule of thumb, not a validated threshold for this data, and the acute:chronic ratio is debated in the literature. Rest weeks pull the ratio down.",
-      sources: ["Bourdon2017", "halson2014", "kenneally2018", "endomondo_hr_v2"]
+      sources: ["Bourdon2017", "halson2014", "kenneally2018", "Ni2019"]
     },
     physiological_strain_and_fatigue_indicators: {
       why: [
@@ -841,7 +800,7 @@
         "Wearable heart-rate sensors make this check possible on every run without lab tests (Seshadri et al., 2019)."
       ],
       caveat: "This is a training signal, not a medical diagnosis. Heat, hills, caffeine, poor sleep or a loose chest strap can also raise heart rate. The +5 bpm flag line is our choice, not a value from the literature.",
-      sources: ["halson2014", "Bourdon2017", "Seshadri2019", "endomondo_hr_v2"]
+      sources: ["halson2014", "Bourdon2017", "Seshadri2019", "Ni2019"]
     },
     not_available_beginner: {
       why: [
@@ -849,14 +808,14 @@
         "Runners also differ in why they run (Janssen et al., 2020; Pereira et al., 2021), so goal tags such as 'casual' or 'race training' would make the other cards more personal."
       ],
       caveat: "The Endomondo data has no GPS route, environment or run tags, so this card stays empty instead of guessing.",
-      sources: ["Bodin2003", "tegart2025", "janssen2020", "Pereira2021", "endomondo_hr_v2"]
+      sources: ["Bodin2003", "tegart2025", "janssen2020", "Pereira2021", "Ni2019"]
     },
     not_available_expert: {
       why: [
         "Comparing planned with completed training would show whether the load in the other charts was intended, which is part of monitoring the training process (Bourdon et al., 2017)."
       ],
       caveat: "This needs a training plan or session tags, which the Endomondo data does not have.",
-      sources: ["Bourdon2017", "endomondo_hr_v2"]
+      sources: ["Bourdon2017", "Ni2019"]
     }
   };
 
@@ -877,7 +836,6 @@
     SOURCES: SOURCES, CARD_REASONS: CARD_REASONS,
     parseCsv: parseCsv,
     rowToTriples: rowToTriples,
-    setRunTypes: setRunTypes,
     buildSummary: buildSummary,
     runInfo: runInfo,
     formatRun: formatRun,

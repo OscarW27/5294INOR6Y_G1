@@ -8,7 +8,7 @@
 :root {
   --bg: #f7f7f5; --surface: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #d9d9d4;
   --head: #1f4e79; --head-ink: #ffffff; --derived: #6a4c93; --lookup: #4b7f52;
-  --pk: #b8860b; --fk: #2a6fb0; --rel: #555550; --zebra: #f3f3ef; --note-bg: #fff8e6; --note-line: #e6c36a;
+  --pk: #8a6508; --fk: #2a6fb0; --rel: #555550; --zebra: #f3f3ef; --note-bg: #fff8e6; --note-line: #e6c36a;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -32,6 +32,7 @@ h3 { font-size: 16px; margin: 0 0 6px; }
 p.lead { color: var(--muted); margin: 0 0 24px; max-width: 760px; }
 code { font: 13px ui-monospace, Consolas, monospace; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.card { overflow-x: auto; }
 .diagram { overflow-x: auto; }
 .diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
 .legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; color: var(--muted); font-size: 13px; }
@@ -68,87 +69,90 @@ td.t { color: var(--muted); white-space: nowrap; font: 13px ui-monospace, Consol
 </head>
 <body>
 <main>
-  <h1>Endomondo HR dataset: data model</h1>
+  <h1>Labelled Endomondo running dataset: data model</h1>
   <p class="lead">
-    40,186 running workouts from 761 athletes. The source parquet has <b>one row per workout</b>, with the
-    time series stored as list columns. Logically that is three entities: an <b>athlete</b> does many
-    <b>workouts</b>, and each workout has 500 <b>timesteps</b>. The workout type is a fourth, small lookup.
+    69,992 runs from 640 athletes, from the Endomondo FitRec data (<code>endomondoHR_proper.json</code>), stored in
+    <code>data/labelled_dataset.json</code>. The file nests <b>runs</b> under their <b>athlete</b>; 120 runs also keep their
+    500 time-series <b>samples</b>. Two k-means labels sit on top: a <b>run focus</b> per run and a <b>running pattern</b> per athlete.
   </p>
 
   <div class="card diagram">
-    <svg id="erd" viewBox="0 0 1000 450" role="img" aria-label="Entity relationship diagram of the dataset"></svg>
+    <svg id="erd" viewBox="0 0 1040 700" role="img" aria-label="Entity relationship diagram of the labelled dataset"></svg>
     <div class="legend">
-      <span style="--c: var(--head)">Stored in the dataset</span>
-      <span style="--c: var(--derived)">Derived (computed from workouts)</span>
-      <span style="--c: var(--lookup)">Lookup / label</span>
+      <span style="--c: var(--head)">From the source samples</span>
+      <span style="--c: var(--derived)">Derived (aggregated from runs)</span>
+      <span style="--c: var(--lookup)">Machine-learning label (k-means)</span>
       <span><b class="badge pk">PK</b> primary key</span>
       <span><b class="badge fk">FK</b> foreign key</span>
-      <span>Line ends: <b>||</b> exactly one, crow's foot = many</span>
+      <span>Line ends: <b>||</b> exactly one, crow's foot = many, <b>o</b> = optional</span>
     </div>
   </div>
 
   <h2>Entities and columns</h2>
   <div class="grid">
     <div class="card entity">
-      <h3><i style="--c: var(--head)"></i>WORKOUT</h3>
-      <p>One running session. The main table: 40,186 rows. Summary stats are pre-computed from the series.</p>
+      <h3><i style="--c: var(--head)"></i>RUN</h3>
+      <p>One running session: <code>athletes[user_id].runs[workout_id]</code>. 69,992 runs. Features are computed from
+        the raw GPS and heart-rate samples (<code>RunFocus.ipynb</code>).</p>
       <table>
         <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
-        <tr><td><b class="badge pk">PK</b> workout_id</td><td class="t">int</td><td>Unique workout id</td></tr>
-        <tr><td><b class="badge fk">FK</b> user_id</td><td class="t">int</td><td>Athlete who ran it</td></tr>
-        <tr><td><b class="badge fk">FK</b> workout_type</td><td class="t">str</td><td>RECOVERY / STEADY / INTENSIVE</td></tr>
-        <tr><td>split</td><td class="t">str</td><td>train / validation / test (70/15/15)</td></tr>
-        <tr><td>start_date</td><td class="t">date</td><td>First timestamp; 2007-02 to 2016-01</td></tr>
-        <tr><td>duration_min</td><td class="t">float</td><td>Length of the workout in minutes</td></tr>
-        <tr><td>data_points</td><td class="t">int</td><td>Number of timesteps (always 500)</td></tr>
+        <tr><td><b class="badge pk">PK</b> workout_id</td><td class="t">int</td><td>Unique run id (JSON key)</td></tr>
+        <tr><td><b class="badge fk">FK</b> user_id</td><td class="t">int</td><td>Athlete who ran it (parent key)</td></tr>
+        <tr><td><b class="badge fk">FK</b> run_focus</td><td class="t">str</td><td>Continuous / Stop-and-go</td></tr>
+        <tr><td>date</td><td class="t">datetime</td><td>First sample, UTC; 2006-03 to 2016-01</td></tr>
+        <tr><td>duration_min / distance_km / speed_kmh</td><td class="t">float</td><td>Length, GPS distance, average speed</td></tr>
+        <tr><td>altitude_gain_m</td><td class="t">float</td><td>Total climb, metres</td></tr>
         <tr><td>hr_mean / hr_std / hr_min / hr_max</td><td class="t">float</td><td>Heart-rate stats, BPM</td></tr>
-        <tr><td>speed_mean / speed_max</td><td class="t">float</td><td>Speed stats, km/h</td></tr>
-        <tr><td>altitude_gain</td><td class="t">float</td><td>Total climb, metres</td></tr>
-        <tr><td>distance_km</td><td class="t">float</td><td>Derived: speed_mean × duration ÷ 60 (CSV only)</td></tr>
+        <tr><td>speed_cv / opening_pace_ratio / split_ratio</td><td class="t">float</td><td>Pacing features</td></tr>
+        <tr><td>frac_slow / cardiac_drift_pct</td><td class="t">float</td><td>Slow stretches, HR drift</td></tr>
+        <tr><td>series</td><td class="t">object</td><td>Optional: the SAMPLE lists (120 runs)</td></tr>
       </table>
     </div>
 
     <div class="card entity">
-      <h3><i style="--c: var(--head)"></i>TIMESTEP</h3>
-      <p>One measurement inside a workout. In the parquet these are four parallel lists of 500 values per
-        workout (≈ 20 million timesteps in total). The CSV unpacks them for 120 sample workouts.</p>
+      <h3><i style="--c: var(--head)"></i>SAMPLE</h3>
+      <p>One measurement inside a run, stored as four parallel lists of 500 values under <code>series</code>. Only for
+        120 runs (60 per run focus), 60,000 samples.</p>
       <table>
         <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
-        <tr><td><b class="badge pk">PK</b><b class="badge fk">FK</b> workout_id</td><td class="t">int</td><td>Parent workout</td></tr>
-        <tr><td><b class="badge pk">PK</b> step</td><td class="t">int</td><td>Position 0–499 in the list (implicit)</td></tr>
-        <tr><td>timestamp</td><td class="t">float</td><td>Unix time, seconds</td></tr>
-        <tr><td>t_min</td><td class="t">float</td><td>Minutes since start (CSV only)</td></tr>
-        <tr><td>heart_rate</td><td class="t">float</td><td>BPM, the usual prediction target</td></tr>
-        <tr><td>speed</td><td class="t">float</td><td>km/h</td></tr>
+        <tr><td><b class="badge pk">PK</b><b class="badge fk">FK</b> workout_id</td><td class="t">int</td><td>Parent run</td></tr>
+        <tr><td><b class="badge pk">PK</b> index</td><td class="t">int</td><td>Position 0–499 in the lists (implicit)</td></tr>
+        <tr><td>t_min</td><td class="t">float</td><td>Minutes since the start</td></tr>
+        <tr><td>heart_rate</td><td class="t">float</td><td>BPM, as recorded</td></tr>
+        <tr><td>speed_kmh</td><td class="t">float</td><td>GPS speed, 5-sample rolling mean</td></tr>
         <tr><td>altitude</td><td class="t">float</td><td>metres</td></tr>
       </table>
     </div>
 
     <div class="card entity">
-      <h3><i style="--c: var(--derived)"></i>USER (athlete)</h3>
-      <p>Not a table in the source: only <code>user_id</code> exists. <code>users.csv</code> aggregates the
-        workouts per athlete. 761 rows.</p>
+      <h3><i style="--c: var(--derived)"></i>ATHLETE</h3>
+      <p><code>athletes[user_id]</code>: aggregates of the athlete's runs (<code>Runningpattern.ipynb</code>). 640 athletes,
+        each with at least 10 runs.</p>
       <table>
         <tr><th>Column</th><th>Type</th><th>Meaning</th></tr>
-        <tr><td><b class="badge pk">PK</b> user_id</td><td class="t">int</td><td>Anonymous athlete id</td></tr>
-        <tr><td>workouts</td><td class="t">int</td><td>Count of workouts</td></tr>
-        <tr><td>total_km / total_hours</td><td class="t">float</td><td>Sum of distance / duration</td></tr>
-        <tr><td>hr_mean</td><td class="t">float</td><td>Average of workout hr_mean</td></tr>
-        <tr><td>hr_max</td><td class="t">float</td><td>Highest hr_max ever</td></tr>
-        <tr><td>speed_mean</td><td class="t">float</td><td>Average of workout speed_mean</td></tr>
-        <tr><td>first_date / last_date</td><td class="t">date</td><td>Activity window</td></tr>
+        <tr><td><b class="badge pk">PK</b> user_id</td><td class="t">int</td><td>Anonymous athlete id (JSON key)</td></tr>
+        <tr><td><b class="badge fk">FK</b> running_pattern</td><td class="t">str</td><td>Label; null for 2 athletes</td></tr>
+        <tr><td>gender</td><td class="t">str</td><td>male / female / unknown</td></tr>
+        <tr><td>workouts / runs_per_week</td><td class="t">int / float</td><td>Run count and frequency</td></tr>
+        <tr><td>distance_km / long_run_km / duration_min</td><td class="t">float</td><td>Median and 90th-percentile run size</td></tr>
+        <tr><td>speed_kmh / hr_mean / rel_intensity</td><td class="t">float</td><td>Typical pace and effort</td></tr>
+        <tr><td>efficiency</td><td class="t">float</td><td>km/h per 100 bpm</td></tr>
+        <tr><td>speed_cv / opening_pace_ratio / frac_slow</td><td class="t">float</td><td>Typical pacing</td></tr>
+        <tr><td>cardiac_drift_pct / climb_m_per_km</td><td class="t">float</td><td>Typical drift, hilliness</td></tr>
+        <tr><td>pattern_traits</td><td class="t">str</td><td>Cluster description in words</td></tr>
       </table>
     </div>
 
     <div class="card entity">
-      <h3><i style="--c: var(--lookup)"></i>WORKOUT_TYPE</h3>
-      <p>The label. It is a plain string in the data; shown as a lookup to make the categories visible.
-        The ranges below are what the data shows.</p>
+      <h3><i style="--c: var(--lookup)"></i>RUN_FOCUS and RUNNING_PATTERN</h3>
+      <p>The k-means labels (k = 2 each). Plain strings in the data, shown as lookups; the names match the ontology
+        (<code>:RunFocus</code>, <code>:RunningPattern</code>).</p>
       <table>
-        <tr><th>Type</th><th>Workouts</th><th>hr_mean range</th><th>Avg speed</th></tr>
-        <tr><td>RECOVERY</td><td>15,095</td><td>120–150</td><td>10.4 km/h</td></tr>
-        <tr><td>STEADY</td><td>22,991</td><td>143–170</td><td>11.3 km/h</td></tr>
-        <tr><td>INTENSIVE</td><td>2,100</td><td>165–191</td><td>12.2 km/h</td></tr>
+        <tr><th>Label</th><th>Count</th><th>Typical profile (cluster median)</th></tr>
+        <tr><td>Continuous</td><td>56,722 runs</td><td>3 % slow stretches, 11.1 km/h</td></tr>
+        <tr><td>Stop-and-go</td><td>13,270 runs</td><td>21 % slow stretches, 8.7 km/h</td></tr>
+        <tr><td>Efficient &amp; consistent</td><td>368 athletes</td><td>7.7 km/h per 100 bpm, 1.0 runs/week</td></tr>
+        <tr><td>Fast starter / developing</td><td>270 athletes</td><td>6.3 km/h per 100 bpm, 0.6 runs/week</td></tr>
       </table>
     </div>
   </div>
@@ -157,26 +161,27 @@ td.t { color: var(--muted); white-space: nowrap; font: 13px ui-monospace, Consol
   <div class="card">
     <table class="files">
       <tr><th>File</th><th>Grain</th><th>Contains</th></tr>
-      <tr><td><code>data/…/train|validation|test.parquet</code></td><td>1 row / workout</td><td>WORKOUT columns + the TIMESTEP lists (<code>heart_rate</code>, <code>speed</code>, <code>altitude</code>, <code>timestamp</code>)</td></tr>
-      <tr><td><code>data/…/dataset.parquet</code></td><td>1 row / workout</td><td>All three splits combined, with the <code>split</code> column</td></tr>
-      <tr><td><code>site/data/workouts.csv</code></td><td>1 row / workout</td><td>WORKOUT without the lists, plus <code>start_date</code> and <code>distance_km</code></td></tr>
-      <tr><td><code>site/data/users.csv</code></td><td>1 row / athlete</td><td>USER aggregates</td></tr>
-      <tr><td><code>site/data/timeseries.csv</code></td><td>1 row / timestep</td><td>TIMESTEP for 120 sample workouts (40 per type) = 60,000 rows</td></tr>
+      <tr><td><code>Analysis/Source/endomondoHR_proper.json</code></td><td>1 line / workout</td><td>The source: 167,783 workouts of all sports with their sample lists (not in git, 4.9 GB)</td></tr>
+      <tr><td><code>Analysis/Cleaned/runs_min10.json</code></td><td>1 line / run</td><td>Runs of athletes with ≥ 10 runs, all samples (not in git, 2 GB)</td></tr>
+      <tr><td><code>data/labelled_dataset.json</code></td><td>nested</td><td>ATHLETE → RUN → SAMPLE (120 runs), with both labels. The only input of the website</td></tr>
+      <tr><td><code>site/data/workouts.csv</code></td><td>1 row / run</td><td>RUN summary columns + <code>run_focus</code></td></tr>
+      <tr><td><code>site/data/users.csv</code></td><td>1 row / athlete</td><td>Totals per athlete + <code>running_pattern</code></td></tr>
+      <tr><td><code>site/data/timeseries.csv</code></td><td>1 row / sample</td><td>SAMPLE for the 120 sampled runs</td></tr>
     </table>
   </div>
 
   <h2>Things to know before modelling</h2>
   <div class="note">
     <ul>
-      <li><b>The label is HR-based.</b> <code>workout_type</code> lines up with <code>hr_mean</code> ranges, so
-        predicting it from HR features is trivial. Leave HR out, or create your own labels.</li>
-      <li><b>Splits are by workout, not by athlete.</b> 673 of the 761 athletes appear in more than one split.
-        A model can learn athletes instead of patterns. Re-split on <code>user_id</code> if you want honest scores.</li>
-      <li><b>Fixed length.</b> Every workout has exactly 500 timesteps, so a 60-minute and a 120-minute run have
-        different time gaps between points. Use <code>timestamp</code>, not the step index, for time.</li>
-      <li><b>Pre-cleaned.</b> Series are smoothed (7-point moving average) and filtered: hr_mean ≥ 120,
-        hr_max ≤ 200, hr_std ≥ 5. Very easy runs and walks were removed.</li>
-      <li><b>Imbalanced classes.</b> INTENSIVE is only 5% of workouts.</li>
+      <li><b>The labels are unsupervised.</b> Run focus and running pattern are k-means clusters of the features in the
+        same file, so predicting them from those features is circular.</li>
+      <li><b>Raw, not smoothed.</b> Features come from the recorded samples and keep sensor and GPS glitches, e.g. heart
+        rates outside 30–220 bpm in about 1,000 runs and impossible speeds when a GPS track jumps. The clustering clips
+        every feature to its 1st–99th percentile; the website leaves implausible heart rates empty.</li>
+      <li><b>Fixed length.</b> Every source workout has 500 samples, so time gaps between samples differ per run. Use
+        <code>t_min</code>, not the index, for time.</li>
+      <li><b>Speed is derived.</b> The source has no reliable speed column; speed comes from latitude/longitude.</li>
+      <li><b>Imbalance.</b> 81 % of runs are Continuous; 89 % of athletes are male.</li>
     </ul>
   </div>
 </main>
@@ -185,7 +190,7 @@ td.t { color: var(--muted); white-space: nowrap; font: 13px ui-monospace, Consol
 (function () {
   var svg = document.getElementById("erd");
   var NS = "http://www.w3.org/2000/svg";
-  var W = 290, HEAD = 40, ROW = 24;
+  var W = 300, HEAD = 40, ROW = 24;
 
   function el(tag, attrs, text) {
     var n = document.createElementNS(NS, tag);
@@ -197,23 +202,29 @@ td.t { color: var(--muted); white-space: nowrap; font: 13px ui-monospace, Consol
 
   // keys: "pk", "fk", "pkfk"
   var entities = {
-    user: { x: 20, y: 20, title: "USER", sub: "derived · users.csv · 761", color: "var(--derived)", cols: [
-      ["user_id", "int", "pk"], ["workouts", "int"], ["total_km", "float"], ["total_hours", "float"],
-      ["hr_mean", "float"], ["hr_max", "float"], ["speed_mean", "float"],
-      ["first_date", "date"], ["last_date", "date"]] },
-    type: { x: 20, y: 318, title: "WORKOUT_TYPE", sub: "label · 3 values", color: "var(--lookup)", cols: [
-      ["workout_type", "str", "pk"], ["RECOVERY", "15,095"], ["STEADY", "22,991"], ["INTENSIVE", "2,100"]] },
-    workout: { x: 355, y: 20, title: "WORKOUT", sub: "parquet / workouts.csv · 40,186", color: "var(--head)", cols: [
-      ["workout_id", "int", "pk"], ["user_id", "int", "fk"], ["workout_type", "str", "fk"],
-      ["split", "str"], ["start_date", "date"], ["duration_min", "float"], ["data_points", "int"],
+    athlete: { x: 20, y: 20, title: "ATHLETE", sub: "derived · athletes[user_id] · 640", color: "var(--derived)", cols: [
+      ["user_id", "int", "pk"], ["running_pattern", "str", "fk"], ["gender", "str"], ["workouts", "int"],
+      ["runs_per_week", "float"], ["distance_km", "float"], ["long_run_km", "float"], ["duration_min", "float"],
+      ["speed_kmh", "float"], ["hr_mean", "float"], ["rel_intensity", "float"], ["efficiency", "float"],
+      ["speed_cv", "float"], ["opening_pace_ratio", "float"], ["frac_slow", "float"], ["cardiac_drift_pct", "float"],
+      ["climb_m_per_km", "float"], ["pattern_traits", "str"]] },
+    pattern: { x: 20, y: 570, title: "RUNNING_PATTERN", sub: "k-means label · 2 values", color: "var(--lookup)", cols: [
+      ["running_pattern", "str", "pk"], ["Efficient & consistent", "368"], ["Fast starter / developing", "270"]] },
+    run: { x: 370, y: 20, title: "RUN", sub: "runs[workout_id] · 69,992", color: "var(--head)", cols: [
+      ["workout_id", "int", "pk"], ["user_id", "int", "fk"], ["run_focus", "str", "fk"], ["date", "datetime"],
+      ["duration_min", "float"], ["distance_km", "float"], ["speed_kmh", "float"], ["altitude_gain_m", "float"],
       ["hr_mean", "float"], ["hr_std", "float"], ["hr_min", "float"], ["hr_max", "float"],
-      ["speed_mean", "float"], ["speed_max", "float"], ["altitude_gain", "float"], ["distance_km", "float"]] },
-    step: { x: 690, y: 20, title: "TIMESTEP", sub: "list columns · 500 per workout", color: "var(--head)", cols: [
-      ["workout_id", "int", "pkfk"], ["step", "0–499", "pk"], ["timestamp", "float"], ["t_min", "float"],
-      ["heart_rate", "float"], ["speed", "float"], ["altitude", "float"]] }
+      ["speed_cv", "float"], ["opening_pace_ratio", "float"], ["split_ratio", "float"], ["frac_slow", "float"],
+      ["cardiac_drift_pct", "float"], ["series", "optional"]] },
+    focus: { x: 370, y: 570, title: "RUN_FOCUS", sub: "k-means label · 2 values", color: "var(--lookup)", cols: [
+      ["run_focus", "str", "pk"], ["Continuous", "56,722"], ["Stop-and-go", "13,270"]] },
+    sample: { x: 720, y: 20, title: "SAMPLE", sub: "series lists · 500 per run · 120 runs", color: "var(--head)", cols: [
+      ["workout_id", "int", "pkfk"], ["index", "0–499", "pk"], ["t_min", "float"],
+      ["heart_rate", "float"], ["speed_kmh", "float"], ["altitude", "float"]] }
   };
 
   function rowY(e, i) { return e.y + HEAD + i * ROW + ROW / 2; }
+  function bottom(e) { return e.y + HEAD + e.cols.length * ROW; }
 
   function drawEntity(e) {
     var h = HEAD + e.cols.length * ROW;
@@ -236,38 +247,49 @@ td.t { color: var(--muted); white-space: nowrap; font: 13px ui-monospace, Consol
   }
 
   // One side: two short bars (exactly one). Many side: crow's foot + bar (one or more).
-  function one(x, y, dir) {
-    el("path", { d: "M" + (x + dir * 8) + "," + (y - 7) + " v14 M" + (x + dir * 13) + "," + (y - 7) + " v14", class: "rel" });
+  // dir: +1 = the line leaves to the right / downwards, -1 = to the left / upwards. vert: vertical line.
+  function one(x, y, dir, vert) {
+    var a = dir * 8, b = dir * 13;
+    el("path", { d: vert ? "M" + (x - 7) + "," + (y + a) + " h14 M" + (x - 7) + "," + (y + b) + " h14"
+                         : "M" + (x + a) + "," + (y - 7) + " v14 M" + (x + b) + "," + (y - 7) + " v14", class: "rel" });
   }
-  function many(x, y, dir) {
-    var b = x + dir * 13;
-    el("path", { d: "M" + b + "," + y + " L" + x + "," + (y - 7) + " M" + b + "," + y + " L" + x + "," + (y + 7) +
-      " M" + b + "," + y + " L" + x + "," + y + " M" + (x + dir * 17) + "," + (y - 7) + " v14", class: "rel" });
+  function many(x, y, dir, vert) {
+    var b = dir * 13, c = dir * 17;
+    el("path", { d: vert
+      ? "M" + x + "," + (y + b) + " L" + (x - 7) + "," + y + " M" + x + "," + (y + b) + " L" + (x + 7) + "," + y +
+        " M" + x + "," + (y + b) + " L" + x + "," + y + " M" + (x - 7) + "," + (y + c) + " h14"
+      : "M" + (x + b) + "," + y + " L" + x + "," + (y - 7) + " M" + (x + b) + "," + y + " L" + x + "," + (y + 7) +
+        " M" + (x + b) + "," + y + " L" + x + "," + y + " M" + (x + c) + "," + (y - 7) + " v14", class: "rel" });
   }
+  function optional(x, y, dir) { el("circle", { cx: x + dir * 24, cy: y, r: 4, class: "rel", fill: "var(--surface)" }); }
 
   Object.keys(entities).forEach(function (k) { drawEntity(entities[k]); });
 
-  var u = entities.user, t = entities.type, w = entities.workout, s = entities.step;
+  var a = entities.athlete, p = entities.pattern, r = entities.run, f = entities.focus, s = entities.sample;
 
-  // USER 1 — N WORKOUT (user_id)
-  var y1 = rowY(u, 0), y2 = rowY(w, 1), xa = u.x + W, xb = w.x, mid = 326;
+  // ATHLETE 1 — N RUN (user_id)
+  var y1 = rowY(a, 0), y2 = rowY(r, 1), xa = a.x + W, xb = r.x, mid = 345;
   el("path", { d: "M" + xa + "," + y1 + " H" + mid + " V" + y2 + " H" + xb, class: "rel" });
   one(xa, y1, 1); many(xb, y2, -1);
-  el("text", { x: mid + 4, y: y1 - 6, class: "rel-label" }, "runs");
+  el("text", { x: mid, y: y1 - 6, class: "rel-label", "text-anchor": "middle" }, "has");
 
-  // WORKOUT_TYPE 1 — N WORKOUT (workout_type)
-  var y3 = rowY(t, 0), y4 = rowY(w, 2), mid2 = 340;
-  el("path", { d: "M" + xa + "," + y3 + " H" + mid2 + " V" + y4 + " H" + xb, class: "rel" });
-  one(xa, y3, 1); many(xb, y4, -1);
-  var ly = (y3 + y4) / 2;
-  el("text", { x: mid2 - 5, y: ly, class: "rel-label", "text-anchor": "middle",
-    transform: "rotate(-90 " + (mid2 - 5) + " " + ly + ")" }, "labels");
+  // RUNNING_PATTERN 1 — N ATHLETE (vertical, athlete side optional: 2 athletes unlabelled)
+  var xp = a.x + W / 2, ya = bottom(a), yp = p.y;
+  el("path", { d: "M" + xp + "," + ya + " V" + yp, class: "rel" });
+  many(xp, ya, 1, true); one(xp, yp, -1, true);
+  el("text", { x: xp + 12, y: (ya + yp) / 2 + 4, class: "rel-label" }, "labelled as (0..1)");
 
-  // WORKOUT 1 — N TIMESTEP (workout_id)
-  var y5 = rowY(w, 0), xc = w.x + W, xd = s.x;
+  // RUN_FOCUS 1 — N RUN (vertical)
+  var xr = r.x + W / 2, yr = bottom(r), yf = f.y;
+  el("path", { d: "M" + xr + "," + yr + " V" + yf, class: "rel" });
+  many(xr, yr, 1, true); one(xr, yf, -1, true);
+  el("text", { x: xr + 12, y: (yr + yf) / 2 + 4, class: "rel-label" }, "labelled as");
+
+  // RUN 1 — 0 or 500 SAMPLE (workout_id)
+  var y5 = rowY(r, 0), xc = r.x + W, xd = s.x;
   el("path", { d: "M" + xc + "," + y5 + " H" + xd, class: "rel" });
-  one(xc, y5, 1); many(xd, y5, -1);
-  el("text", { x: (xc + xd) / 2, y: y5 - 10, class: "rel-label", "text-anchor": "middle" }, "has 500");
+  one(xc, y5, 1); many(xd, y5, -1); optional(xd, y5, -1);
+  el("text", { x: (xc + xd) / 2, y: y5 - 10, class: "rel-label", "text-anchor": "middle" }, "0 or 500");
 })();
 </script>
 </body>

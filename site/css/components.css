@@ -266,8 +266,8 @@ html.no-session .side-nav--bottom { display: none; }
 
 .kpi-stats { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .kpi-stat {
-  flex: 1;
-  min-width: 5.5rem;
+  flex: 1 1 5.5rem;
+  min-width: min-content; /* never narrower than its figure, so "128/159" is not cut off; tiles wrap instead */
   background: var(--accent-soft);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -284,8 +284,9 @@ html.no-session .side-nav--bottom { display: none; }
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum";
   color: var(--text-primary);
+  white-space: nowrap;
 }
-.kpi-stat span { font-size: var(--font-size-meta); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.07em; }
+.kpi-stat span { font-size: var(--font-size-meta); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.07em; }
 .kpi-delta { font-size: var(--font-size-meta); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .kpi-delta.up { color: var(--green-600); }
 .kpi-delta.down { color: var(--red-600); }
@@ -363,6 +364,7 @@ html.no-session .side-nav--bottom { display: none; }
 .chart svg { display: block; overflow: visible; }
 .chart text { font-family: var(--font-sans); font-size: var(--font-size-meta); fill: var(--text-muted); font-variant-numeric: tabular-nums; }
 .chart text.strong { fill: var(--text-primary); font-weight: 600; }
+.chart text.halo { pointer-events: none; paint-order: stroke; stroke: var(--surface-card); stroke-width: 3px; stroke-linejoin: round; } /* point labels stay readable over dots */
 .chart .grid { stroke: var(--chart-grid); stroke-width: 1; stroke-dasharray: 3 4; }
 .chart .axis { stroke: var(--chart-axis); stroke-width: 1; }
 .chart .ref { stroke: var(--chart-reference); stroke-width: 2; stroke-dasharray: 6 4; }
@@ -411,7 +413,7 @@ html.no-session .side-nav--bottom { display: none; }
 .chart-tip b { display: block; color: var(--text-primary); }
 .chart-note { font-size: var(--font-size-meta); color: var(--text-muted); margin: var(--space-1) 0 0; }
 .chart-table { margin-top: var(--space-2); font-size: var(--font-size-meta); }
-.chart-table .data-table { margin-top: var(--space-1); }
+.chart-table .data-table { margin-top: var(--space-1); display: block; max-width: 100%; overflow-x: auto; } /* scrolls inside the card on narrow screens */
 
 /* ---------- KPI card header + "Why this?" reasoning dialog ---------- */
 .kpi-card__head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
@@ -559,3 +561,36 @@ html.no-session .side-nav--bottom { display: none; }
 .auth-screen { text-align: center; }
 .auth-screen h1 { margin-top: var(--space-7); }
 .auth-screen .cards { justify-content: center; width: 24rem; max-width: 90%; margin-left: auto; margin-right: auto; }
+
+/* Phone (<= 720px): the sidebar becomes a full-width bar above the content, the corner links become
+   an ordinary last line, and wide tables scroll inside themselves instead of widening the page. */
+@media (max-width: 720px) {
+  .shell { flex-direction: column; }
+  .shell > .sidebar,
+  html.sb-collapsed .shell > .sidebar {
+    position: static;
+    height: auto;
+    flex: 0 0 auto;
+    padding: var(--space-3) var(--space-4);
+    border-right: 0;
+    border-bottom: var(--border-width) solid var(--border-subtle);
+    overflow: visible;
+  }
+  .sidebar-toggle { display: none; }
+  .sidebar-head { padding: 0 0 var(--space-3); }
+  .sidebar .mode-switch { margin: 0 0 var(--space-3); max-width: 20rem; }
+  .side-nav { flex-direction: row; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+  .side-nav--bottom { margin-top: var(--space-2); padding-top: var(--space-2); }
+  /* The collapsed (icon-only) state is a desktop feature: show the labels again. */
+  html.sb-collapsed .shell > .sidebar .brand,
+  html.sb-collapsed .shell > .sidebar .brand-sub,
+  html.sb-collapsed .shell > .sidebar .nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  html.sb-collapsed .shell > .sidebar .mode-switch:not([hidden]) { display: flex; }
+  html.sb-collapsed .shell > .sidebar .side-nav a { justify-content: flex-start; padding: 6px var(--space-2); }
+  html.sb-collapsed .shell > .sidebar .sidebar-head { justify-content: space-between; }
+  .shell-main { min-height: 0; }
+  .corner-links { position: static; justify-content: flex-end; padding: var(--space-3) var(--space-4); }
+  .data-table, .page table { display: block; max-width: 100%; overflow-x: auto; }
+  .kpi-cards { grid-template-columns: 1fr; }
+}
+

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Design system — RunTracker</title>
-<link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/tokens.css?v=20261130">
+<link rel="stylesheet" href="css/components.css?v=20261130">
 <style>
   .st-section { margin-top: var(--space-7); }
   .st-section > .meta-label { display: block; margin-bottom: var(--space-1); }
@@ -162,7 +162,7 @@
       </p>
       <p>
         <button type="button" class="btn">Default rest</button>
-        <button type="button" class="btn st-btn-hover" style="background:var(--surface-inset)">Default hover</button>
+        <button type="button" class="btn" style="background:var(--surface-inset)">Default hover</button>
         <button type="button" class="btn btn--ghost">Ghost</button>
       </p>
       <p class="st-note">Primary: <code>--action-bg</code> → hover <code>--action-bg-hover</code> (<code>#0A3622</code>), <code>--shadow-btn</code>, radius <code>--radius-sm</code> (6px). Ghost: white surface, 1px <code>--border-subtle</code>, no shadow. Focus is a 1px <code>--border-focus</code> outline plus a 3px <code>--accent-soft</code> halo on inputs.</p>
@@ -277,7 +277,7 @@
     <div class="st-rows">
       <dl class="st-guard"><dt>One accent, used sparingly</dt><dd>#0F5132 for primary actions, links, and the active nav state; #0A3622 on hover. No gradients, no glows.</dd></dl>
       <dl class="st-guard"><dt>Structure from 1px lines</dt><dd>#E3E8EE hairlines everywhere; shadows only whisper-thin on primary cards, dropdowns, and buttons.</dd></dl>
-      <dl class="st-guard"><dt>Ink, not black</dt><dd>#1A1F36 primary text; #697386 secondary; #8792A2 muted metadata. Hierarchy from weight and tone.</dd></dl>
+      <dl class="st-guard"><dt>Ink, not black</dt><dd>#1A1F36 primary text; #545C70 secondary; #636D80 muted metadata (both at least 4.5:1 contrast). Hierarchy from weight and tone.</dd></dl>
       <dl class="st-guard"><dt>Numbers align, always</dt><dd>Tabular numerals on every metric, chart axis, and table column; numerals right-aligned, text left-aligned.</dd></dl>
       <dl class="st-guard"><dt>Zone hues are semantic</dt><dd>Green/amber/red pastel badges only mean training intensity or status flags — never decoration.</dd></dl>
       <dl class="st-guard"><dt>Light mode only, calm motion</dt><dd>No dark theme, glassmorphism, or decorative animation; 6px controls, 8px cards.</dd></dl>
@@ -299,8 +299,8 @@ var SEMANTIC_TOKENS = [
   ["--surface-hover", "Data table row hover"],
   ["--surface-inset", "Tracks, wells, hover fills"],
   ["--text-primary", "Headings + body ink #1A1F36"],
-  ["--text-secondary", "Secondary text #697386"],
-  ["--text-muted", "Metadata, axis labels #8792A2"],
+  ["--text-secondary", "Secondary text #545C70"],
+  ["--text-muted", "Metadata, axis labels #636D80"],
   ["--text-inverted", "Text on dark fills"],
   ["--border-subtle", "Hairlines + card borders #E3E8EE"],
   ["--border-strong", "Hover / emphasized borders"],

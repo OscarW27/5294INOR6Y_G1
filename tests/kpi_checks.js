@@ -1,6 +1,7 @@
 // KPI checks for the running dashboard. Run from the repo root:  node tests/kpi_checks.js
 // Part A: pure KPI maths of site/summary.js against values derived independently from REAL CSV rows
-//         of runner 897592 (13 runs, 2013-12-22 .. 2014-05-06, one run in timeseries.csv).
+//         of runner 3083777 (22 runs, 2011-12-10 .. 2015-11-24, one run in timeseries.csv).
+//         Calendar values, totals and texts below were worked out separately (Python), not with summary.js.
 // Part B: the real inline script of site/index.html run in Node with a DOM/localStorage/fetch stub.
 const fs = require("fs");
 const path = require("path");
@@ -21,26 +22,38 @@ const wText = fs.readFileSync(path.join(ROOT, "site/data/workouts.csv"), "utf8")
 const tText = fs.readFileSync(path.join(ROOT, "site/data/timeseries.csv"), "utf8");
 const rows = RS.parseCsv(wText);
 const tsMap = RS.parseTimeseries(tText);
-const UID = "897592";
+const UID = "3083777";
 const ctx = RS.buildKpiContext(rows, UID, tsMap);
 const ctxNoTs = RS.buildKpiContext(rows, UID, null);
 
-// Literal copy of the 13 real rows (id, type, date, min, hr_mean, hr_std, hr_min, hr_max, speed_mean, ascent, km)
+// Literal copy of the 22 real rows (id, date, min, hr_mean, hr_std, hr_min, hr_max, speed_mean, ascent, km)
 const REAL = [
-  [280025879, "RECOVERY", "2013-12-22", 77.57, 143.7, 8.33, 82.0, 152.71, 10.71, 86.55, 13.84],
-  [281031981, "RECOVERY", "2013-12-30", 91.65, 143.79, 7.37, 90.25, 166.71, 10.34, 108.0, 15.79],
-  [284886858, "STEADY", "2014-01-07", 59.83, 149.71, 9.03, 98.25, 166.86, 11.02, 108.65, 10.99],
-  [288116327, "RECOVERY", "2014-01-19", 112.08, 143.85, 6.92, 95.5, 172.86, 10.77, 155.49, 20.13],
-  [321979692, "RECOVERY", "2014-01-26", 114.0, 144.28, 6.93, 102.25, 155.25, 10.28, 123.17, 19.53],
-  [321979610, "STEADY", "2014-02-09", 137.82, 148.18, 5.13, 110.75, 169.14, 9.38, 116.4, 21.54],
-  [321979519, "RECOVERY", "2014-02-27", 73.17, 144.74, 17.29, 105.75, 171.14, 8.45, 107.94, 10.3],
-  [314498134, "STEADY", "2014-03-19", 65.73, 153.85, 10.39, 83.75, 169.43, 11.33, 103.46, 12.41],
-  [321977351, "RECOVERY", "2014-04-04", 90.05, 142.29, 12.3, 79.5, 161.14, 10.73, 153.15, 16.11],
-  [326064710, "RECOVERY", "2014-04-14", 63.97, 138.24, 5.71, 97.5, 147.0, 10.75, 91.75, 11.46],
-  [326064701, "RECOVERY", "2014-04-16", 123.95, 142.82, 8.08, 97.0, 154.0, 10.53, 130.19, 21.74],
-  [331689943, "RECOVERY", "2014-04-29", 86.25, 135.67, 8.66, 88.5, 151.86, 10.15, 137.46, 14.6],
-  [340870700, "RECOVERY", "2014-05-06", 113.83, 135.58, 5.88, 93.5, 145.75, 10.29, 97.48, 19.53]
-].map(a => ({ id: String(a[0]), type: a[1], date: a[2], min: a[3], hr: a[4], sd: a[5], hmin: a[6], hmax: a[7], spd: a[8], up: a[9], km: a[10] }));
+  [33524777, "2011-12-10", 65.37, 159.9, 11.89, 96.0, 174.0, 11.58, 192.6, 12.61],
+  [33525059, "2011-12-28", 68.97, 177.36, 12.14, 89.0, 195.0, 11.19, 262.8, 12.86],
+  [33791816, "2012-01-11", 66.22, 166.0, 9.43, 93.0, 181.0, 12.0, 207.4, 13.24],
+  [34044129, "2012-01-13", 70.0, 166.47, 13.94, 93.0, 190.0, 11.09, 320.2, 12.94],
+  [34698603, "2012-01-18", 73.88, 166.82, 13.88, 71.0, 189.0, 11.88, 290.2, 14.63],
+  [34936886, "2012-01-20", 75.0, 171.07, 13.91, 72.0, 189.0, 11.98, 248.6, 14.98],
+  [62065984, "2012-06-08", 56.02, 158.3, 14.35, 80.0, 177.0, 10.99, 224.0, 10.26],
+  [79646308, "2012-08-09", 48.9, 180.72, 12.74, 105.0, 196.0, 10.13, 225.2, 8.26],
+  [88101697, "2012-08-19", 87.92, 169.04, 12.42, 101.0, 186.0, 9.44, 338.4, 13.82],
+  [153922062, "2013-01-25", 80.35, 168.12, 9.2, 98.0, 181.0, 12.09, 337.0, 16.2],
+  [324332045, "2013-01-31", 68.33, 161.58, 9.06, 97.0, 175.0, 11.32, 220.6, 12.89],
+  [324333866, "2013-02-08", 55.23, 166.14, 9.47, 105.0, 186.0, 12.09, 189.2, 11.13],
+  [324334431, "2013-02-11", 223.1, 158.24, 11.96, 76.0, 179.0, 8.22, 665.3, 30.57],
+  [324366222, "2013-07-11", 29.0, 173.39, 12.95, 90.0, 185.0, 13.43, 50.8, 6.49],
+  [324368567, "2013-07-17", 147.62, 157.09, 11.81, 83.0, 180.0, 8.8, 549.6, 21.66],
+  [324382185, "2013-10-22", 47.38, 161.97, 12.07, 92.0, 184.0, 12.27, 67.6, 9.69],
+  [343444693, "2014-05-21", 49.18, 161.44, 11.2, 96.0, 176.0, 11.98, 114.6, 9.82],
+  [344738437, "2014-05-23", 46.33, 165.6, 11.99, 69.0, 180.0, 12.56, 93.2, 9.7],
+  [363232401, "2014-06-26", 42.73, 171.35, 13.32, 97.0, 184.0, 12.14, 67.4, 8.65],
+  [366781138, "2014-07-03", 73.6, 164.02, 11.47, 101.0, 183.0, 9.28, 401.0, 11.39],
+  [633683978, "2015-11-17", 51.93, 168.87, 14.17, 77.0, 181.0, 11.55, 98.4, 10.0],
+  [636454276, "2015-11-24", 52.12, 167.25, 13.06, 84.0, 181.0, 11.22, 107.8, 9.75]
+].map(a => ({ id: String(a[0]), date: a[1], min: a[2], hr: a[3], sd: a[4], hmin: a[5], hmax: a[6], spd: a[7], up: a[8], km: a[9] }));
+const N = REAL.length;          // 22
+const BASE = N - 6;             // strain baseline = all but the latest 6 runs
+const LAST10 = REAL.slice(N - 10);
 
 // ---------- independent helpers (written separately from summary.js) ----------
 function isoLabel(dateStr) {
@@ -89,16 +102,35 @@ function ols(x, y) {
   return { b: sxy / sxx, a: my - (sxy / sxx) * mx };
 }
 
-const REF = 172.86; // max hr_max of this runner (> 170 floor)
-const SERIES_ID = "321977351";
+const REF = 196; // max hr_max of this runner (> 170 floor)
+const SERIES_ID = "633683978";
 const seriesRow = REAL.find(r => r.id === SERIES_ID);
 const rawZones = {}; // per run, independent
 REAL.forEach(r => { rawZones[r.id] = r.id === SERIES_ID ? rawSeriesZones(seriesFor(r.id), REF) : estZones(r, REF); });
 const loadOf = r => r.min * (rawZones[r.id].low + 2 * rawZones[r.id].mod + 3 * rawZones[r.id].high);
 
+// Independent weekly loads, the 8 ISO weeks up to the last run, and their acute/chronic status
+const L = {};
+REAL.forEach(r => { const k = isoLabel(r.date); L[k] = (L[k] || 0) + loadOf(r); });
+const ld = l => L[l] || 0;
+const DAY = 864e5, lastDay = Date.parse(REAL[N - 1].date + "T00:00:00Z");
+const weekBack = i => isoLabel(new Date(lastDay - 7 * i * DAY).toISOString().slice(0, 10));
+const WEEKS8 = [7, 6, 5, 4, 3, 2, 1, 0].map(weekBack);
+const statusOf = i => { // i = weeks back from the last run's week
+  const chronic = (ld(weekBack(i)) + ld(weekBack(i + 1)) + ld(weekBack(i + 2)) + ld(weekBack(i + 3))) / 4;
+  if (!(chronic > 0)) return "n/a";
+  const ratio = ld(weekBack(i)) / chronic;
+  return ratio < 0.8 ? "low" : ratio > 1.3 ? "high" : "balanced";
+};
+const STATUS8 = [7, 6, 5, 4, 3, 2, 1, 0].map(statusOf);
+
+// Independent strain baseline: least-squares HR ~ speed over all but the latest 6 runs
+const FIT = ols(REAL.slice(0, BASE).map(r => r.spd), REAL.slice(0, BASE).map(r => r.hr));
+const FLAGGED = REAL.slice(BASE).filter(r => r.hr - (FIT.a + FIT.b * r.spd) >= 5).map(r => r.date);
+
 // ============================ Part A ============================
-check("context: 13 real runs for runner 897592, matches the literal CSV rows", () => {
-  assert.strictEqual(ctx.runs.length, 13);
+check("context: 22 real runs for runner 3083777, matches the literal CSV rows", () => {
+  assert.strictEqual(ctx.runs.length, N);
   ctx.runs.forEach((run, i) => {
     const r = REAL[i];
     assert.strictEqual(run.id, r.id); assert.strictEqual(run.date, r.date);
@@ -107,41 +139,42 @@ check("context: 13 real runs for runner 897592, matches the literal CSV rows", (
   near(ctx.ref, REF, 1e-9);
 });
 
-check("ISO week labels: module == independent ISO algorithm for all 13 dates", () => {
+check("ISO week labels: module == independent ISO algorithm for all 22 dates", () => {
   REAL.forEach(r => assert.strictEqual(RS.weekLabel(RS.weekIndex(RS.parseDay(r.date))), isoLabel(r.date), r.date));
   assert.strictEqual(isoLabel("2013-12-30"), "2014-W01"); // year-boundary sanity of the independent helper
 });
 
 check("KPI1 weekly consistency: sessions/minutes/streaks", () => {
   const c = RS.consistencyKpi(ctx.runs);
-  assert.strictEqual(c.sessions, 13);
-  near(c.minutes, 77.57 + 91.65 + 59.83 + 112.08 + 114.0 + 137.82 + 73.17 + 65.73 + 90.05 + 63.97 + 123.95 + 86.25 + 113.83, 1e-6);
-  assert.strictEqual(c.activeWeeks, 12);   // W51(2013), W01-04, W06, W09, W12, W14, W16, W18, W19 (W16 has 2 runs)
-  assert.strictEqual(c.spanWeeks, 21);     // 2013-W51 .. 2014-W19
-  assert.strictEqual(c.longest, 4);        // 2014-W01..W04
-  assert.strictEqual(c.current, 2);        // W18, W19 (gap at W17)
-  assert.deepStrictEqual(c.weeks.map(w => w.label),
-    ["2014-W12", "2014-W13", "2014-W14", "2014-W15", "2014-W16", "2014-W17", "2014-W18", "2014-W19"]);
-  assert.deepStrictEqual(c.weeks.map(w => w.sessions), [1, 0, 1, 0, 2, 0, 1, 1]);
-  near(c.weeks[4].minutes, 63.97 + 123.95, 1e-6);
+  assert.strictEqual(c.sessions, N);
+  near(c.minutes, REAL.reduce((a, r) => a + r.min, 0), 1e-6);
+  near(c.minutes, 1579.18, 1e-6);
+  assert.strictEqual(c.activeWeeks, 19);   // 22 runs in 19 ISO weeks (2012-W02, W03 and 2014-W21 have 2 runs)
+  assert.strictEqual(c.spanWeeks, 208);    // 2011-W49 .. 2015-W48
+  assert.strictEqual(c.longest, 4);        // 2011-W52 .. 2012-W03
+  assert.strictEqual(c.current, 2);        // 2015-W47, W48
+  assert.deepStrictEqual(c.weeks.map(w => w.label), WEEKS8);
+  assert.deepStrictEqual(WEEKS8, ["2015-W41", "2015-W42", "2015-W43", "2015-W44", "2015-W45", "2015-W46", "2015-W47", "2015-W48"]);
+  assert.deepStrictEqual(c.weeks.map(w => w.sessions), [0, 0, 0, 0, 0, 0, 1, 1]);
+  near(c.weeks[6].minutes, 51.93, 1e-6);
 });
 
 check("KPI2 simple session summaries: line + totals from distance/duration/speed", () => {
-  const last = ctx.runs[12];
+  const last = ctx.runs[N - 1];
   assert.strictEqual(RS.buildSessionLine(RS.sessionTriples(last)),
-    "On 2014-05-06 you ran 19.5 km in 114 minutes. Your average pace was 5:50 minutes per kilometre.");
-  assert.strictEqual(RS.fmtPace(60 / 10.29), "5:50");
+    "On 2015-11-24 you ran 9.8 km in 52 minutes. Your average pace was 5:21 minutes per kilometre.");
+  assert.strictEqual(RS.fmtPace(60 / 11.22), "5:21");
   const card = RS.kpiCards(ctx, "Beginner").find(c => c.id === "simple_session_summaries");
   assert.strictEqual(card.lines.length, 6);
-  assert.strictEqual(card.lines[5], "Together these 5 runs: 83.4 km in 478 minutes, an average pace of 5:44 minutes per kilometre.");
+  assert.strictEqual(card.lines[5], "Together these 5 runs: 49.5 km in 267 minutes, an average pace of 5:23 minutes per kilometre.");
 });
 
 check("KPI3 zones: estimated run == independent truncated-normal integration", () => {
-  const r = REAL.find(x => x.id === "326064710"); // hr_mean 138.24, hr_max 147 -> no high zone
+  const r = REAL.find(x => x.id === "324332045"); // hr_mean 161.58, hr_max 175 < 0.9 x 196 -> no high zone
   const m = ctx.metrics.find(x => x.id === r.id), e = rawZones[r.id];
   assert.strictEqual(m.zoneSource, "SummaryEstimatedZones");
   near(m.zones.low, e.low, 0.003, "low"); near(m.zones.mod, e.mod, 0.003, "mod"); near(m.zones.high, e.high, 0.003, "high");
-  near(m.zones.mod, 0.462, 0.005); near(m.zones.high, 0, 1e-6);
+  near(m.zones.mod, 0.679, 0.005); near(m.zones.high, 0, 1e-6);   // scipy truncated normal: 0.6789
   near(m.zones.low + m.zones.mod + m.zones.high, 1, 1e-9);
 });
 
@@ -155,14 +188,13 @@ check("KPI3 zones: time-series run uses the series (time-weighted) and is labell
 
 check("KPI3 TID: last-10-run aggregate + per-source split", () => {
   const t = RS.tidKpi(ctx.metrics);
-  assert.strictEqual(t.all.runs, 10); assert.strictEqual(t.from, "2014-01-19"); assert.strictEqual(t.to, "2014-05-06");
+  assert.strictEqual(t.all.runs, 10); assert.strictEqual(t.from, "2013-02-11"); assert.strictEqual(t.to, "2015-11-24");
   assert.strictEqual(t.series.runs, 1); assert.strictEqual(t.estimated.runs, 9);
-  const last10 = REAL.slice(3);
-  const tot = last10.reduce((a, r) => a + r.min, 0);
-  ["low", "mod", "high"].forEach(z => near(t.all[z], last10.reduce((a, r) => a + r.min * rawZones[r.id][z], 0) / tot, 0.003, z));
+  const tot = LAST10.reduce((a, r) => a + r.min, 0);
+  ["low", "mod", "high"].forEach(z => near(t.all[z], LAST10.reduce((a, r) => a + r.min * rawZones[r.id][z], 0) / tot, 0.003, z));
   near(t.series.minutes, seriesRow.min, 1e-9);
   near(t.series.low, rawZones[SERIES_ID].low, 1e-9);
-  const est = last10.filter(r => r.id !== SERIES_ID), et = est.reduce((a, r) => a + r.min, 0);
+  const est = LAST10.filter(r => r.id !== SERIES_ID), et = est.reduce((a, r) => a + r.min, 0);
   near(t.estimated.low, est.reduce((a, r) => a + r.min * rawZones[r.id].low, 0) / et, 0.003);
   const card = RS.kpiCards(ctx, "Expert").find(c => c.id === "training_intensity_distribution");
   assert.ok(/Source time-series: 1 run/.test(card.lines[1]) && /Source summary estimate/.test(card.lines[2]));
@@ -171,47 +203,44 @@ check("KPI3 TID: last-10-run aggregate + per-source split", () => {
 });
 
 check("KPI4 coupling: beats/km, ascent/km, correlations, within-run r", () => {
-  const k = RS.couplingKpi(ctx.metrics), last = ctx.metrics[12];
-  near(last.beatsPerKm, 135.58 * 60 / 10.29, 1e-9); near(last.beatsPerKm, 790.55, 0.01);
-  near(last.ascentPerKm, 97.48 / 19.53, 1e-9);
+  const k = RS.couplingKpi(ctx.metrics), last = ctx.metrics[N - 1];
+  near(last.beatsPerKm, 167.25 * 60 / 11.22, 1e-9); near(last.beatsPerKm, 894.39, 0.01);
+  near(last.ascentPerKm, 107.8 / 9.75, 1e-9);
   near(k.rHrSpeed, corr(REAL.map(r => r.hr), REAL.map(r => r.spd)), 1e-9);
   const bpk = REAL.map(r => r.hr * 60 / r.spd), apk = REAL.map(r => r.up / r.km);
   near(k.rCostAscent, corr(apk, bpk), 1e-9);
   assert.strictEqual(k.recent.length, 5);
   const s = seriesFor(SERIES_ID), m = ctx.metrics.find(x => x.id === SERIES_ID);
   near(m.seriesR, corr(s.map(p => p[1]), s.map(p => p[2])), 1e-9);
-  // the series mean HR/speed agree with the summary columns for this run (basis for using summary means)
+  // the series mean HR agrees with the summary column (basis for using summary means). Speed is not compared:
+  // the series speed is a smoothed per-sample GPS speed, the summary speed is distance / duration.
   near(s.reduce((a, p) => a + p[1], 0) / s.length, seriesRow.hr, 0.05);
-  near(s.reduce((a, p) => a + p[2], 0) / s.length, seriesRow.spd, 0.05);
 });
 
 check("KPI5 periodized: weekly volume, acute/chronic per ISO week, trend", () => {
   const p = RS.periodizedKpi(ctx.metrics);
-  assert.deepStrictEqual(p.weeks.map(w => +w.km.toFixed(2)), [12.41, 0, 16.11, 0, 33.2, 0, 14.6, 19.53]);
-  const L = {}; // independent weekly loads
-  REAL.forEach(r => { const k = isoLabel(r.date); L[k] = (L[k] || 0) + loadOf(r); });
-  const lab = p.weeks.map(w => w.label), ld = l => L[l] || 0;
-  const w19 = p.weeks[7], w18 = "2014-W18", w17 = "2014-W17", w16 = "2014-W16";
-  near(w19.acute, ld("2014-W19"), 0.5);
-  near(w19.chronic, (ld("2014-W19") + ld(w18) + ld(w17) + ld(w16)) / 4, 0.5);
-  near(w19.ratio, w19.acute / w19.chronic, 1e-9);
-  assert.strictEqual(w19.status, w19.ratio < 0.8 ? "low" : w19.ratio > 1.3 ? "high" : "balanced");
-  const w16row = p.weeks[4];
-  near(w16row.acute, ld(w16), 0.5);
-  near(w16row.intensity, ld(w16) / (63.97 + 123.95), 0.003);
-  near(p.kmPerWeekTrend, ols([0, 1, 2, 3, 4, 5, 6, 7], [12.41, 0, 16.11, 0, 33.2, 0, 14.6, 19.53]).b, 1e-9);
-  assert.strictEqual(lab[0], "2014-W12");
+  assert.deepStrictEqual(p.weeks.map(w => +w.km.toFixed(2)), [0, 0, 0, 0, 0, 0, 10, 9.75]);
+  assert.deepStrictEqual(p.weeks.map(w => w.label), WEEKS8);
+  const last = p.weeks[7];
+  near(last.acute, ld(weekBack(0)), 0.5);
+  near(last.chronic, (ld(weekBack(0)) + ld(weekBack(1)) + ld(weekBack(2)) + ld(weekBack(3))) / 4, 0.5);
+  near(last.ratio, last.acute / last.chronic, 1e-9);
+  assert.deepStrictEqual(p.weeks.map(w => w.status), STATUS8);
+  const w47 = p.weeks[6];
+  near(w47.acute, ld("2015-W47"), 0.5);
+  near(w47.intensity, ld("2015-W47") / 51.93, 0.003);
+  near(p.kmPerWeekTrend, ols([0, 1, 2, 3, 4, 5, 6, 7], [0, 0, 0, 0, 0, 0, 10, 9.75]).b, 1e-9);
 });
 
 check("KPI6 strain: expected HR from earlier-run line, residuals, flags, drift", () => {
   const s = RS.strainKpi(ctx.metrics);
-  assert.strictEqual(s.rows.length, 6); assert.strictEqual(s.baselineRuns, 7); assert.strictEqual(s.model, "line");
-  const base = REAL.slice(0, 7), fit = ols(base.map(r => r.spd), base.map(r => r.hr));
-  REAL.slice(7).forEach((r, i) => {
-    const e = fit.a + fit.b * r.spd;
+  assert.strictEqual(s.rows.length, 6); assert.strictEqual(s.baselineRuns, BASE); assert.strictEqual(s.model, "line");
+  REAL.slice(BASE).forEach((r, i) => {
+    const e = FIT.a + FIT.b * r.spd;
     near(s.rows[i].expected, e, 1e-9); near(s.rows[i].resid, r.hr - e, 1e-9);
     assert.strictEqual(s.rows[i].flag, r.hr - e >= 5);
   });
+  assert.strictEqual(s.flagged, FLAGGED.length);
   const row = s.rows.find(r => r.m.id === SERIES_ID);
   const ser = seriesFor(SERIES_ID), mid = (ser[0][0] + ser[ser.length - 1][0]) / 2;
   const half = f => { let h = 0, v = 0, w = 0; for (let i = 0; i < ser.length - 1; i++) if (f(ser[i][0])) { const d = ser[i + 1][0] - ser[i][0]; h += ser[i][1] * d; v += ser[i][2] * d; w += d; } return h / v; };
@@ -219,15 +248,19 @@ check("KPI6 strain: expected HR from earlier-run line, residuals, flags, drift",
   assert.strictEqual(s.rows.filter(r => r.m.drift !== null).length, 1); // only the series run has drift
 });
 
-check("Triples: new predicates/individuals all exist in docs/ontology/version1.ttl", () => {
-  const ttl = fs.readFileSync(path.join(ROOT, "docs/ontology/version1.ttl"), "utf8");
+check("Triples: emitted predicates/individuals all exist in site/ontology.ttl", () => {
+  const ttl = fs.readFileSync(path.join(ROOT, "site/ontology.ttl"), "utf8");
   const preds = new Set(), objs = new Set();
-  ctx.metrics.forEach(m => RS.metricTriples(m).forEach(t => { preds.add(t.p); if (typeof t.o === "string" && t.o.indexOf("endo:") === 0 && !/^endo:(Athlete|Workout)_/.test(t.o)) objs.add(t.o); }));
-  ["startDate", "paceMinPerKm", "lowZoneShare", "moderateZoneShare", "highZoneShare", "zoneSource", "trainingLoad", "beatsPerKm", "hrDriftPct", "distanceKm"]
+  const collect = t => { preds.add(t.p); if (typeof t.o === "string" && t.o.indexOf("endo:") === 0 && !/^endo:(Athlete|Workout)_/.test(t.o)) objs.add(t.o); };
+  ctx.metrics.forEach(m => RS.metricTriples(m).forEach(collect));
+  ctx.runs.forEach(r => RS.sessionTriples(r).forEach(collect));
+  ["startDate", "paceMinPerKm", "lowZoneShare", "moderateZoneShare", "highZoneShare", "zoneSource", "trainingLoad", "beatsPerKm", "hrDriftPct", "distanceKm", "runFocus"]
     .forEach(p => { assert.ok(preds.has(p), p + " emitted"); });
-  preds.forEach(p => { if (p !== "rdf:type") assert.ok(new RegExp("^endo:" + p + " a ", "m").test(ttl), "ontology has endo:" + p); });
-  objs.forEach(o => assert.ok(new RegExp("^" + o + " a ", "m").test(ttl), "ontology has " + o));
-  assert.ok(/^endo:ZoneSource a owl:Class/m.test(ttl));
+  // the triples use the prefix endo: for the ontology's default namespace ":"
+  preds.forEach(p => { if (p !== "rdf:type") assert.ok(new RegExp("^:" + p + " a ", "m").test(ttl), "ontology has :" + p); });
+  objs.forEach(o => assert.ok(new RegExp("^:" + o.slice(5) + " a ", "m").test(ttl), "ontology has :" + o.slice(5)));
+  assert.ok(objs.has("endo:Continuous") && objs.has("endo:StopAndGo"), "both run focus individuals used");
+  assert.ok(/^:ZoneSource a owl:Class/m.test(ttl));
 });
 
 check("Wording: Beginner plain vs Expert compact; same runner, different text", () => {
@@ -235,37 +268,51 @@ check("Wording: Beginner plain vs Expert compact; same runner, different text", 
   assert.deepStrictEqual(b.map(c => c.id), ["weekly_consistency_and_persistence", "simple_session_summaries", "not_available_beginner"]);
   assert.deepStrictEqual(e.map(c => c.id), ["training_intensity_distribution", "internal_vs_external_load_coupling",
     "periodized_load_progression", "physiological_strain_and_fatigue_indicators", "not_available_expert"]);
-  assert.ok(b[0].lines[0].startsWith("You ran in 12 of the 21 weeks"));
+  assert.ok(b[0].lines[0].startsWith("You ran in 19 of the 208 weeks"));
   assert.ok(/^TID /.test(e[0].lines[0]));
   assert.ok(!JSON.stringify(b).includes("beats/km") && !JSON.stringify(b).includes("acute"));
 });
 
+check("Run summary: run focus from the run_focus column, no workout type", () => {
+  const row = rows.find(r => r.workout_id === SERIES_ID);
+  assert.strictEqual(row.run_focus, "Stop-and-go");
+  assert.ok(!("workout_type" in row));
+  const t = RS.rowToTriples(row);
+  assert.strictEqual(t.find(x => x.p === "rdf:type").o, "endo:RunningWorkout");
+  assert.strictEqual(t.find(x => x.p === "runFocus").o, "endo:StopAndGo");
+  assert.ok(/^StopAndGo 10 km \/ 52 min; HR mean 169/.test(RS.buildSummary(t, "Expert")));
+  assert.ok(/stop-and-go run/.test(RS.buildSummary(t, "Beginner")));
+  assert.strictEqual(RS.runInfo(t).label, "stop-and-go");
+  const idx = RS.buildIndex(rows.filter(r => r.user_id === UID));
+  assert.strictEqual(RS.searchIndex(idx, "stop-and-go", 50).total, 7); // 7 of the 22 runs are stop-and-go
+});
+
 check("Visual data: stats/zones/bars match the KPI values", () => {
   const b = RS.kpiCards(ctx, "Beginner"), e = RS.kpiCards(ctx, "Expert");
-  assert.deepStrictEqual(b[0].stats.map(s => s.value), ["12/21", "4", "2"]);
-  assert.deepStrictEqual(b[0].bars.items.map(i => i.cls), ["good", "mute", "good", "mute", "good", "mute", "good", "good"]);
-  assert.strictEqual(b[0].bars.items[4].text, "188 min (2 runs)");
-  assert.deepStrictEqual(b[1].stats.map(s => s.value), ["19.5 km", "5:50", "83.4 km"]);
+  assert.deepStrictEqual(b[0].stats.map(s => s.value), ["19/208", "4", "2"]);
+  assert.deepStrictEqual(b[0].bars.items.map(i => i.cls), ["mute", "mute", "mute", "mute", "mute", "mute", "good", "good"]);
+  assert.strictEqual(b[0].bars.items[6].text, "52 min (1 run)");
+  assert.deepStrictEqual(b[1].stats.map(s => s.value), ["9.8 km", "5:21", "49.5 km"]);
   const z = e[0].zones;
   assert.deepStrictEqual(z.map(r => r.label), ["All 10 runs", "Time-series (1 run)", "Summary estimate (9 runs)"]);
   z.forEach(r => near(r.low + r.mod + r.high, 1, 1e-9));
   near(z[1].low, rawZones[SERIES_ID].low, 1e-9);
   assert.strictEqual(e[1].bars.items.length, 5);
-  near(e[1].bars.items[4].value, 135.58 * 60 / 10.29, 1e-9); // bars are chronological: latest run last
+  near(e[1].bars.items[4].value, 167.25 * 60 / 11.22, 1e-9); // bars are chronological: latest run last
   const p = e[2].bars.items;
-  assert.deepStrictEqual(p.map(i => i.label), ["W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19"]);
-  assert.strictEqual(p[7].cls, "good");  // W19 ratio 1.04 balanced
-  assert.strictEqual(p[4].cls, "bad");   // W16 ratio 2.59 high
-  assert.strictEqual(p[5].cls, "warn");  // W17 rest, ratio 0 low
-  assert.deepStrictEqual(e[3].bars.items.map(i => i.cls).filter(c => c === "bad").length, 1);
+  assert.deepStrictEqual(p.map(i => i.label), WEEKS8.map(l => l.slice(5)));
+  const clsOf = st => st === "balanced" ? "good" : st === "n/a" ? "mute" : st === "high" ? "bad" : "warn";
+  assert.deepStrictEqual(p.map(i => i.cls), STATUS8.map(clsOf));
+  assert.deepStrictEqual(STATUS8, ["n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "high", "high"]); // two runs after 16 months off
+  assert.strictEqual(e[3].bars.items.filter(i => i.cls === "bad").length, FLAGGED.length);
   assert.ok(e.slice(0, 4).every(c => c.collapse === 1 && c.stats.length >= 2));
 });
 
 check("Chart 4 data: weekly zone shares (minute-weighted) + zone source per ISO week", () => {
   const wz = RS.weeklyZonesKpi(ctx.metrics);
-  assert.deepStrictEqual(wz.weeks.map(w => w.label.slice(5)), ["W12", "W13", "W14", "W15", "W16", "W17", "W18", "W19"]);
-  assert.deepStrictEqual(wz.weeks.map(w => w.runs), [1, 0, 1, 0, 2, 0, 1, 1]);
-  assert.deepStrictEqual(wz.weeks.map(w => w.source), ["estimate", "rest", "time-series", "rest", "estimate", "rest", "estimate", "estimate"]);
+  assert.deepStrictEqual(wz.weeks.map(w => w.label), WEEKS8);
+  assert.deepStrictEqual(wz.weeks.map(w => w.runs), [0, 0, 0, 0, 0, 0, 1, 1]);
+  assert.deepStrictEqual(wz.weeks.map(w => w.source), ["rest", "rest", "rest", "rest", "rest", "rest", "time-series", "estimate"]);
   const inW = l => REAL.filter(r => isoLabel(r.date) === l);
   wz.weeks.filter(w => w.runs).forEach(w => {
     const rs = inW(w.label), tot = rs.reduce((a, r) => a + r.min, 0);
@@ -279,12 +326,12 @@ check("Chart 4 data: weekly zone shares (minute-weighted) + zone source per ISO 
 
 check("Chart 6 data: every run a point; latest 6 judged against the earlier-run line", () => {
   const s = RS.strainKpi(ctx.metrics), sc = RS.strainScatter(ctx.metrics, s);
-  assert.strictEqual(sc.points.length, 13);
+  assert.strictEqual(sc.points.length, N);
   assert.strictEqual(sc.points.filter(p => p.group === "latest").length, 6);
   assert.strictEqual(sc.points.filter(p => p.flag).length, s.flagged);
-  const fit = ols(REAL.slice(0, 7).map(r => r.spd), REAL.slice(0, 7).map(r => r.hr));
-  sc.points.forEach((p, i) => { near(p.expected, fit.a + fit.b * REAL[i].spd, 1e-9); near(p.resid, REAL[i].hr - p.expected, 1e-9); });
-  assert.deepStrictEqual(sc.points.filter(p => p.flag).map(p => p.date), ["2014-03-19"]);
+  sc.points.forEach((p, i) => { near(p.expected, FIT.a + FIT.b * REAL[i].spd, 1e-9); near(p.resid, REAL[i].hr - p.expected, 1e-9); });
+  assert.deepStrictEqual(sc.points.filter(p => p.flag).map(p => p.date), FLAGGED);
+  assert.deepStrictEqual(FLAGGED, []); // largest residual among the latest 6 is +3.6 bpm (2014-06-26)
 });
 
 check("Reasoning popups: every card has text + sources; every source key is in site/sources.bib once", () => {
@@ -392,10 +439,10 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
   env.dom.byId["kpi-runner-input"].value = UID;
   env.dom.byId["kpi-runner-show"].click();
   await settle();
-  check("runner box selects runner 897592: meta + real first/last dates", () => {
-    assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 897592: 13 runs from 2013-12-22 to 2014-05-06") === 0);
+  check("runner box selects runner 3083777: meta + real first/last dates", () => {
+    assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777: 22 runs from 2011-12-10 to 2015-11-24") === 0);
     const w = liTexts(env.dom.byId["kpi-cards"].children[0]);
-    assert.strictEqual(w[0], "You ran in 12 of the 21 weeks between 2013-12-22 and 2014-05-06.");
+    assert.strictEqual(w[0], "You ran in 19 of the 208 weeks between 2011-12-10 and 2015-11-24.");
   });
 
   clickMode(env, "Expert");
@@ -404,7 +451,7 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
     assert.deepStrictEqual(cardIds(env), ["training_intensity_distribution", "internal_vs_external_load_coupling",
       "periodized_load_progression", "physiological_strain_and_fatigue_indicators", "not_available_expert"]);
     assert.ok(env.fetchLog.some(u => /timeseries/.test(u)));
-    assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 897592") === 0);
+    assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777") === 0);
     const tid = liTexts(env.dom.byId["kpi-cards"].children[0]);
     assert.ok(/Source time-series: 1 run/.test(tid[1]), tid[1]);
   });
@@ -418,8 +465,7 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
     assert.strictEqual(has(cards[1], "bar-row").length, 5);
     has(cards[2], "bar-fill").forEach(f => assert.ok(parseFloat(f.style.width) >= 0 && parseFloat(f.style.width) <= 100));
     assert.strictEqual(findAll(cards[3], e => e.tag === "details" && e.className !== "chart-table").length, 1); // + the chart's own "Table view"
-    assert.strictEqual(has(cards[3], "badge").length >= 1, true); // run 2014-03-19 is flagged
-    assert.strictEqual(findAll(cards[3], e => e.tag === "li").some(li => /FLAG/.test(li.textContent)), true);
+    assert.strictEqual(findAll(cards[3], e => e.tag === "li").filter(li => /FLAG/.test(li.textContent)).length, FLAGGED.length); // none flagged
   });
 
   check("rendered charts: weekly zone columns + 80 % line, scatter with one dot per run, tooltips, table views", () => {
@@ -428,10 +474,10 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
     assert.ok(/kpi-card--wide/.test(tid.className) && /kpi-card--wide/.test(strain.className));
     assert.strictEqual(findAll(tid, e => e.tag === "svg").length, 1);
     assert.strictEqual(cls(tid, "ref").length, 1, "one 80 % reference line");
-    assert.strictEqual(cls(tid, "hit").length, 5, "one hover target per active week");
-    assert.ok(cls(tid, "seg-low").length >= 5);
-    assert.strictEqual(cls(strain, "dot").filter(e => e.tag === "circle").length, 13, "one dot per run");
-    assert.strictEqual(cls(strain, "dot--flag").filter(e => e.tag === "circle").length, 1);
+    assert.strictEqual(cls(tid, "hit").length, 2, "one hover target per active week");
+    assert.ok(cls(tid, "seg-low").length >= 2);
+    assert.strictEqual(cls(strain, "dot").filter(e => e.tag === "circle").length, N, "one dot per run");
+    assert.strictEqual(cls(strain, "dot--flag").filter(e => e.tag === "circle").length, FLAGGED.length);
     assert.strictEqual(cls(strain, "trend").length, 1);
     const hit = cls(strain, "hit")[0];
     hit.listeners.focus[0]();
@@ -440,7 +486,7 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
     hit.listeners.blur[0]();
     assert.strictEqual(tip.hidden, true);
     assert.strictEqual(findAll(tid, e => e.tag === "table").length, 1);
-    assert.strictEqual(findAll(strain, e => e.tag === "tr").length, 14, "header + 13 rows");
+    assert.strictEqual(findAll(strain, e => e.tag === "tr").length, N + 1, "header + one row per run");
   });
 
   check("'Why this?' button on every card opens the reasoning dialog with sources", () => {

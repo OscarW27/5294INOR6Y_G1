@@ -2,13 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://oscarw27.github.io/5294INOR6Y_G1/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://oscarw27.github.io/5294INOR6Y_G1/design.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -38,7 +38,7 @@
   </url>
   <url>
     <loc>https://oscarw27.github.io/5294INOR6Y_G1/technical.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -50,25 +50,67 @@
   </url>
   <url>
     <loc>https://oscarw27.github.io/5294INOR6Y_G1/sources.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://oscarw27.github.io/5294INOR6Y_G1/sources.bib</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/run-analysis-simplified.html</loc>
-    <lastmod>2026-11-29</lastmod>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/index.html</loc>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/run-analysis-simplified.ipynb</loc>
-    <lastmod>2026-11-29</lastmod>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/cleaning.html</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/RunFocus.html</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/Runningpattern.html</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/labelling.html</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/cleaning.ipynb</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/RunFocus.ipynb</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/Runningpattern.ipynb</loc>
+    <lastmod>2026-11-30</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://oscarw27.github.io/5294INOR6Y_G1/notebooks/labelling.ipynb</loc>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
