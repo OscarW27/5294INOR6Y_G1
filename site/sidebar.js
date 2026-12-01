@@ -45,18 +45,28 @@
   function setModeButtons(sw, mode) {
     sw.querySelectorAll("button[data-mode]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === mode)); });
   }
+  var MODE_LABEL = { Beginner: "Basic runner", Expert: "Advanced runner" };
   function initRoleAndMode() {
     var s = session();
-    var label = document.querySelector(".shell > .sidebar [data-role-label]");
-    if (label) label.textContent = s && s.role ? (RUNNER_ROLES[s.role] ? "Runner" : s.role) : "";
     var runner = !!(s && RUNNER_ROLES[s.role]);
+    // Person block at the bottom of the sidebar (index.html fills its own).
+    var label = document.querySelector(".shell > .sidebar [data-role-label]");
+    if (label) label.textContent = s && s.role ? (runner ? "Runner" : s.role) : "";
+    var sub = document.querySelector(".shell > .sidebar [data-role-sub]");
+    if (sub) sub.textContent = s && s.role ? (runner ? MODE_LABEL[runnerMode(s)] : "Professional workspace") : "";
+    var avatar = document.querySelector(".shell > .sidebar [data-avatar]");
+    if (avatar && s && s.role) avatar.textContent = runner ? "A" : s.role.charAt(0);
+    var eyebrow = document.querySelector(".shell > .sidebar [data-nav-eyebrow]");
+    if (eyebrow) eyebrow.textContent = runner || !s ? "My training" : "Professional";
     // Runner-only links (Run history); index.html toggles its own in showApp.
     if (!document.getElementById("main-nav")) {
       document.querySelectorAll(".shell > .sidebar [data-runner-only]").forEach(function (a) { a.hidden = !runner; });
     }
-    var sw = document.querySelector(".shell > .sidebar [data-mode-switch]");
+    // Basic / Advanced switch on pages other than the dashboard (Settings).
+    var sw = document.querySelector("[data-mode-switch]");
     if (!sw) return;
-    sw.hidden = !runner;
+    var box = sw.closest("[data-mode-section]") || sw;
+    box.hidden = !runner;
     if (!runner) return;
     setModeButtons(sw, runnerMode(s));
     sw.addEventListener("click", function (e) {
@@ -64,6 +74,7 @@
       if (!b) return;
       try { localStorage.setItem(RUNNER_MODE_KEY, b.dataset.mode); } catch (err) {}
       setModeButtons(sw, b.dataset.mode);
+      if (sub) sub.textContent = MODE_LABEL[b.dataset.mode];
     });
   }
 
