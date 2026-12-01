@@ -572,6 +572,58 @@
 
   function zoneText(a) { return "low " + pct(a.low) + " / mod " + pct(a.mod) + " / high " + pct(a.high) + " %"; }
 
+  // ---- Overview cards (Tempo design): all from the runner's real workouts.csv rows ----
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function dayParts(day) { var d = new Date(day * DAY_MS); return { d: d.getUTCDate(), m: MONTHS[d.getUTCMonth()], y: d.getUTCFullYear() }; }
+  // "18 Nov 2014"
+  function fmtDay(day) { var p = dayParts(day); return p.d + " " + p.m + " " + p.y; }
+  // "12–18 Nov 2014", "28 Oct – 3 Nov 2014", "29 Dec 2014 – 4 Jan 2015"
+  function fmtRange(a, b) {
+    var x = dayParts(a), y = dayParts(b);
+    if (x.y !== y.y) return fmtDay(a) + " – " + fmtDay(b);
+    if (x.m !== y.m) return x.d + " " + x.m + " – " + y.d + " " + y.m + " " + y.y;
+    return x.d + "–" + y.d + " " + y.m + " " + y.y;
+  }
+
+  // The ISO week (Mon-Sun) of the runner's last recorded run: distance, time, runs, average pace
+  // (total minutes / total km) and the latest streak of weeks in a row with a run.
+  function latestWeekKpi(runs) {
+    var w = weekIndex(runs[runs.length - 1].day), km = 0, minutes = 0, sessions = 0;
+    runs.forEach(function (r) { if (weekIndex(r.day) === w) { km += r.km; minutes += r.minutes; sessions++; } });
+    var monday = w * 7 - 3; // weekIndex * 7 is that week's Thursday
+    return {
+      label: weekLabel(w), range: fmtRange(monday, monday + 6),
+      km: km, minutes: minutes, sessions: sessions, pace: km > 0 ? minutes / km : null,
+      streak: consistencyKpi(runs).current
+    };
+  }
+
+  // Share of the runner's runs per run focus (the CSV run_focus label); unlabelled runs are counted as unclassified.
+  function focusMix(runs) {
+    var counts = { "Continuous": 0, "Stop-and-go": 0, "Unclassified": 0 };
+    runs.forEach(function (r) { counts[FOCUS[r.row && r.row.run_focus] ? r.row.run_focus : "Unclassified"]++; });
+    return Object.keys(counts).map(function (label) {
+      return { label: label, n: counts[label], share: runs.length ? counts[label] / runs.length : 0 };
+    });
+  }
+
+  // Athlete-level running pattern (users.csv running_pattern, from the k-means clustering of athletes).
+  // The text describes the cluster as a group (from the rdfs:comment of each :RunningPattern in ontology.ttl),
+  // not this one runner.
+  var PATTERNS = {
+    "Efficient & consistent": "Runners in this pattern run more often and further, at a steadier pace, and cover more distance per heartbeat.",
+    "Fast starter / developing": "Runners in this pattern run less often, shorter and slower, with a more uneven pace and more heart-rate drift during a run."
+  };
+  function runningPattern(userRows, uid) {
+    var id = String(uid);
+    for (var i = 0; i < userRows.length; i++) {
+      if (userRows[i].user_id !== id) continue;
+      var label = userRows[i].running_pattern;
+      return PATTERNS[label] ? { label: label, text: PATTERNS[label] } : null;
+    }
+    return null;
+  }
+
   // Cards for the chosen mode: [{ id, title, lines: [string], placeholder? }]
   function kpiCards(ctx, mode) {
     var runs = ctx.runs, ms = ctx.metrics, cards = [], lines;
@@ -840,7 +892,10 @@
     runInfo: runInfo,
     formatRun: formatRun,
     buildIndex: buildIndex,
-    searchIndex: searchIndex
+    searchIndex: searchIndex,
+    // Overview cards
+    fmtDay: fmtDay, fmtRange: fmtRange, latestWeekKpi: latestWeekKpi, focusMix: focusMix,
+    runningPattern: runningPattern, focusOf: focusOf
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RunSummary = api;

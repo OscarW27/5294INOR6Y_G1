@@ -1,52 +1,58 @@
 :root {
 
-  /* Neutral ramp (calm, slightly cool) */
-  --ink-0: #ffffff;
-  --ink-25: #fbfdff;
-  --ink-50: #f6f9fc;   /* page canvas */
-  --ink-75: #f7fafc;   /* row hover */
-  --ink-100: #eef2f6;
-  --ink-200: #e3e8ee;  /* hairline borders */
-  --ink-300: #cdd4dd;
-  --ink-400: #636d80;  /* muted metadata text (>= 4.5:1 on all light surfaces) */
-  --ink-500: #545c70;  /* secondary text */
-  --ink-600: #4f566b;
-  --ink-700: #303540;
-  --ink-800: #1a1f36;  /* primary text (never pure black) */
-  --ink-900: #131722;
+  /* Tempo neutrals (Figma "Tempo" file, 02 / Colour & atmosphere) */
+  --ink-0: #ffffff;    /* Surface */
+  --ink-25: #f7f7fa;
+  --ink-50: #f4f5f8;   /* Canvas (page background) */
+  --ink-75: #f7f8fb;   /* row hover */
+  --ink-100: #eff0f3;  /* neutral chip */
+  --ink-200: #e7e8ef;  /* hairline borders */
+  --ink-300: #dcdee8;  /* control borders */
+  --ink-400: #686b7b;  /* muted metadata text, eyebrows (>= 4.5:1 on white) */
+  --ink-500: #6d7280;  /* secondary text */
+  --ink-600: #505564;  /* body copy in cards */
+  --ink-700: #30313e;  /* primary button */
+  --ink-800: #252632;  /* Ink: primary text */
+  --ink-900: #1c1d27;
 
-  /* Brand greens */
-  --green-050: #e6f4ea;   /* soft accent tint: active nav, highlights */
-  --green-100: #d3ebdc;
-  --green-600: #0f5132;   /* primary accent */
-  --green-700: #0a3622;   /* hover state */
-  --green-900: #062b1a;   /* pressed state */
+  /* Lavender brand accents */
+  --lav-050: #f1f0f9;  /* insight box start */
+  --lav-100: #eeedf6;  /* active nav, tags */
+  --lav-200: #e8e8f0;  /* segmented control track */
+  --lav-400: #a6a4ce;  /* page-title full stop */
+  --lav-500: #8988bb;  /* wordmark full stop, focus ring */
+  --lav-600: #6565a0;  /* links */
+  --lav-700: #53547e;  /* active nav text */
 
-  --amber-050: #fcf2d8;
-  --amber-500: #e2a33c;
-  --amber-600: #8a5a00;
+  /* Run categories (design swatches) */
+  --cat-easy: #90bba3;        /* Easy / short, low zone */
+  --cat-steady: #a0a4d8;      /* Long & steady, moderate zone */
+  --cat-tempo: #d59d9b;       /* Tempo / hard, high zone */
+  --cat-fartlek: #d9bd79;     /* Fartlek / variable */
+  --cat-stopgo: #a9b5c5;      /* Stop-and-go */
+  --cat-unclassified: #d8dbe2;
+  --cat-performance: #898cc7; /* lines (speed pattern, efficiency) */
+  --chip-text: #55566b;
 
-  --red-050: #fce8e8;
-  --red-600: #c63b3b;
-  --red-700: #a32b2b;
-
-  --blue-050: #e6effc;
-  --blue-600: #1f6feb;
-  --blue-700: #1a5ecb;
-
-  --orange-050: #fdeee0;
-  --orange-600: #c05621;
+  --green-050: #e8f0e5;   /* positive chip ("Recorded") */
+  --green-700: #4e7656;
+  --rose-050: rgba(213, 157, 155, 0.19);
+  --rose-700: #8f4f4c;    /* flag text on the soft rose chip */
+  --red-700: var(--rose-700); /* legacy name, used by the ontology viewer's error text */
 
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Manrope", "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
 
-  --font-size-display: 2.5rem;
-  --font-size-title: 1.75rem;
-  --font-size-heading: 1.25rem;
-  --font-size-subheading: 1.0625rem;
-  --font-size-body: 0.9375rem;
-  --font-size-metric: 1.75rem;
-  --font-size-meta: 0.75rem;
+  --font-size-display: 3.875rem;  /* 62px welcome title */
+  --font-size-title: 2.375rem;    /* 38px page titles */
+  --font-size-heading: 1.125rem;  /* 18px card titles */
+  --font-size-subheading: 0.9375rem;
+  --font-size-body: 0.8125rem;    /* 13px */
+  --font-size-small: 0.75rem;     /* 12px */
+  --font-size-metric: 1.5625rem;  /* 25px stat figures */
+  --font-size-meta: 0.6875rem;    /* 11px chips, legends */
+  --font-size-eyebrow: 0.625rem;  /* 10px uppercase eyebrows */
 
   --space-1: 4px;
   --space-2: 8px;
@@ -56,18 +62,22 @@
   --space-6: 32px;
   --space-7: 48px;
   --space-8: 64px;
+  --card-pad: 23px;
+  --grid-gap: 18px;
 
-  --radius-sm: 6px;    /* buttons + inputs */
-  --radius-md: 8px;    /* cards + containers */
-  --radius-lg: 12px;
+  --radius-sm: 10px;   /* inputs, secondary buttons */
+  --radius-md: 20px;   /* cards */
+  --radius-lg: 24px;   /* hero panels, welcome cards */
+  --radius-nav: 11px;  /* nav items, primary button, insight box */
+  --radius-chip: 7px;
   --radius-pill: 999px;
 
   --border-width: 1px;
 
-  /* Whisper-thin, multi-layered shadows — primary cards, dropdowns, buttons only */
-  --shadow-card: 0 1px 1px rgba(13, 22, 38, 0.04), 0 2px 6px rgba(13, 22, 38, 0.04);
-  --shadow-pop: 0 2px 4px rgba(13, 22, 38, 0.06), 0 8px 24px rgba(13, 22, 38, 0.10);
-  --shadow-btn: 0 1px 2px rgba(13, 22, 38, 0.06);
+  --shadow-card: 0 2px 8px rgba(38, 40, 63, 0.02);
+  --shadow-pop: 0 10px 30px rgba(51, 54, 83, 0.10);
+  --shadow-btn: 0 2px 3px rgba(39, 40, 63, 0.07);
+  --shadow-welcome: 0 10px 30px rgba(51, 54, 83, 0.04);
 
   /* Surfaces */
   --surface-page: var(--ink-50);
@@ -75,75 +85,82 @@
   --surface-subtle: var(--ink-75);
   --surface-hover: var(--ink-75);
   --surface-inset: var(--ink-100);
+  --surface-insight: linear-gradient(173deg, var(--lav-050) 8%, var(--ink-75) 92%);
+
+  /* Signature gradients (design atmosphere) */
+  --grad-signature: radial-gradient(55% 75% at 92% 0%, rgba(201, 216, 243, 1), rgba(201, 216, 243, 0) 55%),
+                    radial-gradient(50% 70% at 65% 100%, rgba(232, 205, 187, 1), rgba(232, 205, 187, 0) 65%),
+                    linear-gradient(158deg, #f8f9fb 8%, #e6e5f2 92%);
+  --grad-week: radial-gradient(45% 60% at 10% 12%, rgba(220, 234, 245, 1), rgba(220, 234, 245, 0) 58%),
+               radial-gradient(50% 65% at 95% 0%, rgba(224, 219, 247, 1), rgba(224, 219, 247, 0) 64%),
+               linear-gradient(156deg, #f6f7fa 0%, #f3e7dd 100%);
+  --grad-profile: radial-gradient(60% 50% at 70% 25%, rgba(217, 217, 244, 1), rgba(217, 217, 244, 0) 64%),
+                  linear-gradient(145deg, #f9fafc 6%, #e8eee8 94%);
+  --grad-tile: linear-gradient(145deg, #e1eaf2 6%, #e9e3f3 94%);
+  --grad-step: linear-gradient(151deg, #f0f3f8 0%, #f7f4f9 100%);
+  --grad-avatar: linear-gradient(135deg, #d9e8e4 0%, #d8d1ef 100%);
+  --grad-welcome-runner: radial-gradient(45% 40% at 70% 20%, #ffffff, rgba(255, 255, 255, 0) 65%), linear-gradient(157deg, #dceae3 0%, #b7d0bc 100%);
+  --grad-welcome-pro: radial-gradient(45% 40% at 70% 20%, #ffffff, rgba(255, 255, 255, 0) 65%), linear-gradient(157deg, #e2edf2 0%, #9bb9cc 100%);
+  --grad-welcome-page: radial-gradient(30% 35% at 76% 18%, rgba(229, 224, 246, 1), rgba(229, 224, 246, 0) 45%),
+                       radial-gradient(28% 32% at 15% 38%, rgba(224, 237, 241, 1), rgba(224, 237, 241, 0) 50%),
+                       #f7f7fa;
 
   /* Text hierarchy */
   --text-primary: var(--ink-800);
   --text-secondary: var(--ink-500);
+  --text-body: var(--ink-600);
   --text-muted: var(--ink-400);
   --text-inverted: var(--ink-0);
 
   /* Borders */
   --border-subtle: var(--ink-200);
   --border-default: var(--ink-200);
-  --border-strong: #c1c9d2;
-  --border-focus: var(--green-600);
+  --border-strong: var(--ink-300);
+  --border-focus: var(--lav-500);
 
   /* Primary actions */
-  --action-link: var(--green-600);
-  --action-bg: var(--green-600);
-  --action-bg-hover: var(--green-700);
+  --action-link: var(--lav-600);
+  --action-bg: var(--ink-700);
+  --action-bg-hover: var(--ink-900);
   --action-fg: var(--ink-0);
-  --action-soft-bg: var(--green-050);
-  --action-soft-text: var(--green-600);
+  --action-soft-bg: var(--lav-100);
+  --action-soft-text: var(--lav-700);
 
-  /* Accent (persona pages recolor this pair only) */
-  --accent: var(--green-600);
-  --accent-soft: var(--green-050);
+  /* One lavender accent for every perspective */
+  --accent: var(--lav-700);
+  --accent-soft: var(--lav-100);
 
-  --persona-beginner: var(--green-600);
-  --persona-beginner-soft: var(--green-050);
-  --persona-advanced: var(--blue-600);
-  --persona-advanced-soft: var(--blue-050);
-  --persona-coach: var(--orange-600);
-  --persona-coach-soft: var(--orange-050);
-  --persona-medical: var(--red-600);
-  --persona-medical-soft: var(--red-050);
+  /* Heart-rate zones low / moderate / high (design "Intensity distribution") */
+  --zone-recovery-bg: var(--cat-easy);
+  --zone-recovery-soft: rgba(144, 187, 163, 0.19);
+  --zone-recovery-text: var(--chip-text);
+  --zone-steady-bg: var(--cat-steady);
+  --zone-steady-soft: rgba(160, 164, 216, 0.19);
+  --zone-steady-text: var(--chip-text);
+  --zone-intensive-bg: var(--cat-tempo);
+  --zone-intensive-soft: var(--rose-050);
+  --zone-intensive-text: var(--rose-700);
 
-  /* Training-intensity semantics (soft badge fills, dark high-contrast text) */
-  --zone-recovery-bg: #0e7a4e;
-  --zone-recovery-soft: var(--green-050);
-  --zone-recovery-text: var(--green-700);
-  --zone-steady-bg: var(--amber-500);
-  --zone-steady-soft: var(--amber-050);
-  --zone-steady-text: var(--amber-600);
-  --zone-intensive-bg: var(--red-600);
-  --zone-intensive-soft: var(--red-050);
-  --zone-intensive-text: var(--red-700);
+  --status-neutral: var(--cat-unclassified);
+  --status-warn: var(--cat-fartlek);
 
-  --status-neutral: var(--ink-300);
-
-  /* Charts: 2px dark-green strokes, faint dashed gridlines */
+  /* Charts */
   --chart-grid: var(--ink-200);
   --chart-axis: var(--ink-300);
   --chart-reference: var(--ink-800);
-  --chart-trend: var(--green-600);
-  --chart-context: #a7b0bf;
-  --chart-focus: var(--green-600);
-  --chart-flag: var(--red-600);
-  --chart-flag-zone: var(--red-050);
+  --chart-trend: var(--cat-performance);
+  --chart-context: #c3c6d6;
+  --chart-focus: var(--cat-performance);
+  --chart-flag: #c77d7a;
+  --chart-flag-zone: rgba(213, 157, 155, 0.15);
 
   /* Dialog backdrop */
-  --scrim: rgba(26, 31, 54, 0.4);
+  --scrim: rgba(37, 38, 50, 0.35);
 
   /* Fixed left navigation */
-  --sidebar-width: 240px;
-  --sidebar-collapsed-width: 56px;
+  --sidebar-width: 224px;
+  --sidebar-collapsed-width: 64px;
 
-  --page-max-width: 72rem;
-  --content-measure: 50rem;
+  --page-max-width: 76rem;
+  --content-measure: 68.75rem; /* 1100px public pages */
 }
-
-#app[data-theme="Beginner runner"]         { --accent: var(--persona-beginner); --accent-soft: var(--persona-beginner-soft); }
-#app[data-theme="Advanced runner"]         { --accent: var(--persona-advanced); --accent-soft: var(--persona-advanced-soft); }
-#app[data-theme="Coach"]                   { --accent: var(--persona-coach);    --accent-soft: var(--persona-coach-soft); }
-#app[data-theme="Medical professional"]    { --accent: var(--persona-medical);  --accent-soft: var(--persona-medical-soft); }

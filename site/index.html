@@ -3,12 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RunTracker (Prototype)</title>
-<link rel="stylesheet" href="css/tokens.css?v=20261130">
-<link rel="stylesheet" href="css/components.css?v=20261130">
-<script src="sidebar.js?v=20261130"></script>
+<title>Tempo · Running, understood</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/tokens.css?v=20261130b">
+<link rel="stylesheet" href="css/components.css?v=20261130b">
+<script src="sidebar.js?v=20261130b"></script>
 <script id="auth-gate">
-// No sidebar until a role is picked; set before the first paint so the login screen never flashes it.
+// No sidebar until a workspace is picked; set before the first paint so the welcome screen never flashes it.
 try { if (!localStorage.getItem("runtracker_session")) document.documentElement.classList.add("logged-out"); }
 catch (e) { document.documentElement.classList.add("logged-out"); }
 </script>
@@ -18,76 +21,132 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 <div class="shell">
 <aside class="sidebar">
   <div class="sidebar-head">
-    <div class="brand-block">
-      <span class="brand">RunTracker</span>
-      <span id="whoami" class="brand-sub"></span>
-    </div>
+    <a class="wordmark" href="index.html" aria-label="Tempo overview"><img src="img/tempo-mark.svg" width="33" height="33" alt=""><span class="brand">tempo<b>.</b></span></a>
     <button type="button" class="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11"/><path d="M10.5 6.5 9 8l1.5 1.5"/></svg></button>
   </div>
-  <div id="runner-mode-toggle" class="persona-tabs mode-switch" role="group" aria-label="Runner mode" hidden>
-    <button type="button" data-mode="Beginner" aria-pressed="false">Beginner</button>
-    <button type="button" data-mode="Expert" aria-pressed="false">Expert</button>
-  </div>
+  <p id="nav-eyebrow" class="eyebrow side-eyebrow">My training</p>
   <nav class="side-nav" id="main-nav" aria-label="Site">
-    <a href="#dashboard" data-section="dashboard" aria-current="page" class="active"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg><span class="nav-label">Dashboard</span></a>
-    <a href="#history" data-section="history" data-runner-only hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg><span class="nav-label">Run history</span></a>
+    <a href="#dashboard" data-section="dashboard" aria-current="page" class="active"><i class="nav-icon nav-icon--overview" aria-hidden="true"></i><span class="nav-label">Overview</span></a>
+    <a href="#history" data-section="history" data-runner-only hidden><i class="nav-icon nav-icon--activity" aria-hidden="true"></i><span class="nav-label">Activities</span></a>
   </nav>
   <nav class="side-nav side-nav--bottom" aria-label="Account">
-    <a href="settings.html"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2M3.8 3.8l1.4 1.4M10.8 10.8l1.4 1.4M12.2 3.8l-1.4 1.4M5.2 10.8l-1.4 1.4"/></svg><span class="nav-label">Settings</span></a>
-    <a href="#" id="logout-link"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5h-3v11h3"/><path d="M10 5l3 3-3 3"/><path d="M13 8H6.5"/></svg><span class="nav-label">Log out</span></a>
+    <a href="settings.html"><i class="nav-icon nav-icon--settings" aria-hidden="true"></i><span class="nav-label">Settings</span></a>
+    <a href="#" id="logout-link" title="Log out and choose another workspace"><i class="nav-icon nav-icon--switch" aria-hidden="true"></i><span class="nav-label">Change profile</span></a>
+    <div class="athlete">
+      <span id="avatar" class="avatar" aria-hidden="true">A</span>
+      <span class="athlete-text"><b id="whoami" class="brand-sub"></b><span id="whoami-sub"></span></span>
+    </div>
   </nav>
 </aside>
 
 <div class="shell-main">
 
-<div id="login-screen" class="page auth-screen">
-  <h1>Log in</h1>
-  <div class="cards">
-    <button type="button" class="role-card role-card--large" data-role="Beginner runner">Beginner runner</button>
-    <button type="button" class="role-card role-card--large" data-role="Advanced runner">Advanced runner</button>
+<div id="login-screen" class="welcome">
+  <header class="public-head">
+    <span class="wordmark"><img src="img/tempo-mark.svg" width="33" height="33" alt=""><span class="brand">tempo<b>.</b></span></span>
+  </header>
+  <div class="welcome-intro">
+    <p class="eyebrow">Your training, in perspective</p>
+    <h1>Find your rhythm<span class="dot">.</span></h1>
   </div>
-  <div class="cards">
-    <button type="button" class="role-card" data-role="Coach">Coach</button>
-    <button type="button" class="role-card" data-role="Medical professional">Medical professional</button>
+  <div class="ws-grid">
+    <section class="ws-card" aria-labelledby="ws-runner">
+      <div class="ws-art ws-art--runner"><img src="img/welcome-runner.svg" width="402" height="170" alt=""></div>
+      <p class="eyebrow">Personal workspace</p>
+      <h2 id="ws-runner">Runner</h2>
+      <p>Understand your training, build consistent habits and explore your performance.</p>
+      <div class="ws-modes"><button type="button" class="role-card" data-role="Beginner runner">Basic</button> · <button type="button" class="role-card" data-role="Advanced runner">Advanced</button></div>
+      <button type="button" class="role-card ws-enter" data-role="Beginner runner">Enter workspace <img src="img/arrow-right.svg" width="19" height="19" alt=""></button>
+    </section>
+    <section class="ws-card" aria-labelledby="ws-pro">
+      <div class="ws-art ws-art--pro"><img src="img/welcome-professional.svg" width="402" height="170" alt=""></div>
+      <p class="eyebrow">Professional workspace</p>
+      <h2 id="ws-pro">Professional</h2>
+      <p>Organise athletes, compare training patterns and investigate physiological observations.</p>
+      <div class="ws-modes"><button type="button" class="role-card" data-role="Coach">Coaching</button> · <button type="button" class="role-card" data-role="Medical professional">Medical monitoring</button></div>
+      <button type="button" class="role-card ws-enter" data-role="Coach">Enter workspace <img src="img/arrow-right.svg" width="19" height="19" alt=""></button>
+    </section>
   </div>
+  <footer class="welcome-foot app-foot">
+    <span>Tempo · Information Organisation · Endomondo historical data · prototype</span>
+    <nav aria-label="Info"><a href="privacy.html">Privacy</a><a href="technical.html">Technical</a></nav>
+  </footer>
 </div>
 
 <div id="app" class="page" hidden>
-  <section id="random-run-summary" class="panel" hidden>
-    <h3>Last run</h3>
-    <p id="random-run-text" aria-live="polite">Loading your last run…</p>
+  <div class="page-top">
+    <p class="crumbs"><em id="crumb-role">Runner</em> / <b id="crumb-page">Overview</b></p>
+    <div id="runner-picker" class="runner-picker" hidden>
+      <label for="kpi-runner-input">Runner ID</label>
+      <input type="text" id="kpi-runner-input" class="text-input" inputmode="numeric">
+      <button type="button" id="kpi-runner-show" class="btn">Show</button>
+    </div>
+  </div>
+  <div class="page-head">
+    <div>
+      <h1><span id="page-title">Your running journey</span><span class="dot">.</span></h1>
+      <p id="page-sub">A clearer picture of your training, one run at a time.</p>
+    </div>
+    <div id="runner-mode-toggle" class="persona-tabs" role="group" aria-label="Perspective" hidden>
+      <button type="button" data-mode="Beginner" aria-pressed="false">Basic</button>
+      <button type="button" data-mode="Expert" aria-pressed="false">Advanced</button>
+    </div>
+  </div>
+
+  <section id="pro-empty" class="card empty-card" hidden>
+    <h2 class="card__title">Nothing to show yet</h2>
+    <p class="card__text">The professional views (groups, athlete records and collective workload) are not built in this prototype: the dataset has no coach or patient groups.</p>
   </section>
 
-  <section id="run-history" class="panel" hidden>
+  <section id="kpi-panel" hidden>
+    <p id="kpi-meta" class="overview-meta" aria-live="polite">Loading KPIs…</p>
+    <div class="ov-row ov-row--top">
+      <section id="profile-card" class="card card--profile" hidden></section>
+      <section id="week-card" class="card card--week" hidden></section>
+    </div>
+    <div class="ov-row ov-row--split">
+      <section id="random-run-summary" class="card" hidden>
+        <div class="card__head">
+          <div>
+            <h2 class="card__title">Last run</h2>
+            <p id="last-run-sub" class="card__sub">Newest run in your activity history</p>
+          </div>
+        </div>
+        <div id="last-run-chips" class="chips"></div>
+        <div id="last-run-stats" class="stat-row"></div>
+        <p id="random-run-text" class="card__text" aria-live="polite">Loading your last run…</p>
+        <p id="last-run-note" class="insight" hidden>The run focus was identified automatically from the recorded measurements (k-means clustering).</p>
+      </section>
+      <section id="mix-card" class="card card--signature" hidden></section>
+    </div>
+    <div id="kpi-cards" class="kpi-cards"></div>
+  </section>
+
+  <section id="run-history" class="card" hidden>
     <div id="run-history-view">
-      <div class="run-head">
-        <h3>Run history</h3>
-        <button type="button" id="run-search-open" class="btn btn--primary" style="margin-top:0">Search runs</button>
+      <div class="card__head">
+        <div>
+          <h2 class="card__title">Activity history</h2>
+          <p class="card__sub">Recent sessions of one runner. Distances and times are recorded values; the dates are demo timestamps.</p>
+        </div>
+        <button type="button" id="run-search-open" class="btn">Search all runs</button>
       </div>
-      <ul id="run-history-list" class="run-list" aria-live="polite"><li>Loading runs…</li></ul>
+      <ul id="run-history-list" class="run-list" aria-live="polite"><li class="run-list__msg">Loading runs…</li></ul>
     </div>
     <div id="run-search" hidden>
-      <div class="run-head">
-        <h3>Search runs</h3>
-        <button type="button" id="run-search-close" class="btn btn--primary" style="margin-top:0">Close</button>
+      <div class="card__head">
+        <div>
+          <h2 class="card__title">Search runs</h2>
+          <p class="card__sub">Search every recorded run by runner ID, run focus or value.</p>
+        </div>
+        <button type="button" id="run-search-close" class="btn">Close</button>
       </div>
-      <input type="search" id="run-search-input" class="text-input" placeholder="Runner id, run focus (continuous/stop-and-go) or value (e.g. 45 min, 8.2 km)" aria-label="Search runs">
-      <div id="run-search-count"></div>
+      <div class="activity-tools">
+        <input type="search" id="run-search-input" class="text-input" placeholder="Runner id, run focus (continuous/stop-and-go) or value (e.g. 45 min, 8.2 km)" aria-label="Search runs">
+      </div>
+      <p id="run-search-count" class="activity-count"></p>
       <ul id="run-search-list" class="run-list"></ul>
     </div>
-  </section>
-
-  <section id="kpi-panel" class="panel" hidden>
-    <div class="run-head">
-      <h3>My training KPIs</h3>
-      <span>
-        <label class="field-label" for="kpi-runner-input">Runner ID</label>
-        <input type="text" id="kpi-runner-input" class="text-input" style="width:8rem" inputmode="numeric" aria-label="Runner ID">
-        <button type="button" id="kpi-runner-show" class="btn btn--primary" style="margin-top:0">Show</button>
-      </span>
-    </div>
-    <p id="kpi-meta" aria-live="polite">Loading KPIs…</p>
-    <div id="kpi-cards" class="kpi-cards"></div>
   </section>
 
   <dialog id="why-dialog" class="why-dialog" aria-labelledby="why-title">
@@ -100,11 +159,16 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 
 </div>
 
+<footer id="app-foot" class="app-foot">
+  <span>Historical training explorer · Endomondo</span>
+  <span>Tempo / Information Organisation</span>
+  <nav aria-label="Info"><a href="privacy.html">Privacy</a><a href="technical.html">Technical</a></nav>
+</footer>
 
 </div>
 </div>
 
-<script src="summary.js?v=20261130"></script>
+<script src="summary.js?v=20261130b"></script>
 <script>
 // ---------- fake auth (no real backend) ----------
 var SESSION_KEY = "runtracker_session";
@@ -172,7 +236,10 @@ function showSection(name) {
   document.getElementById("random-run-summary").hidden = !(runner && name === "dashboard");
   document.getElementById("kpi-panel").hidden = !(runner && name === "dashboard");
   document.getElementById("run-history").hidden = !(runner && name === "history");
+  document.getElementById("runner-picker").hidden = !(runner && name === "dashboard");
+  document.getElementById("pro-empty").hidden = runner;
   if (name !== "history") closeSearch();
+  updateHeader();
   // Keep the address in step so refresh / back return to the same section.
   if (typeof history !== "undefined" && history.replaceState && typeof location !== "undefined") {
     var want = name === "history" ? "#history" : "";
@@ -180,13 +247,35 @@ function showSection(name) {
   }
 }
 
+// Page header (breadcrumb, title, subtitle) and the person block in the sidebar, from role + mode + section.
+var MODE_LABEL = { Beginner: "Basic runner", Expert: "Advanced runner" };
+var HEADINGS = {
+  Beginner: ["Your running journey", "A clearer picture of your training, one run at a time."],
+  Expert: ["Training overview", "Workload, performance trends and your physiological response."],
+  history: ["Activities", "Explore the recorded workout collection."],
+  pro: ["Overview", "The professional workspace of this prototype."]
+};
+function updateHeader() {
+  var session = getSession();
+  if (!session || !session.role) return;
+  var runner = isRunner(session), mode = runner ? getRunnerMode(session) : null;
+  var h = !runner ? HEADINGS.pro : currentSection === "history" ? HEADINGS.history : HEADINGS[mode];
+  document.getElementById("page-title").textContent = h[0];
+  document.getElementById("page-sub").textContent = h[1];
+  document.getElementById("crumb-role").textContent = runner ? MODE_LABEL[mode] : session.role;
+  document.getElementById("crumb-page").textContent = currentSection === "history" ? "Activities" : "Overview";
+  document.getElementById("nav-eyebrow").textContent = runner ? "My training" : "Professional";
+  document.getElementById("whoami-sub").textContent = runner ? MODE_LABEL[mode] : "Professional workspace";
+  document.getElementById("avatar").textContent = runner ? "A" : session.role.charAt(0);
+}
+
 function showApp(session) {
   setLoggedOut(false);
   document.getElementById("login-screen").hidden = true;
   var app = document.getElementById("app");
   app.hidden = false;
-  app.dataset.theme = session.role; // persona accent colors
-  document.getElementById("whoami").textContent = isRunner(session) ? "Runner" : session.role; // sidebar subtitle
+  app.dataset.theme = session.role;
+  document.getElementById("whoami").textContent = isRunner(session) ? "Runner" : session.role; // sidebar person block
   document.getElementById("runner-mode-toggle").hidden = !isRunner(session);
   if (isRunner(session)) setRunnerModeButtons(getRunnerMode(session));
   document.querySelectorAll("#main-nav a[data-runner-only]").forEach(function (a) { a.hidden = !isRunner(session); });
@@ -229,6 +318,7 @@ document.getElementById("runner-mode-toggle").addEventListener("click", function
   var mode = btn.dataset.mode;
   localStorage.setItem(RUNNER_MODE_KEY, mode);
   setRunnerModeButtons(mode);
+  updateHeader();
   // Re-write the shown run summary in the newly chosen mode.
   if (currentTriples) {
     document.getElementById("random-run-text").textContent = RunSummary.buildSummary(currentTriples, mode);
@@ -261,12 +351,16 @@ function showLastRun(session) {
   var out = document.getElementById("random-run-text");
   currentTriples = null;
   out.textContent = "Loading your last run…";
+  document.getElementById("last-run-chips").textContent = "";
+  document.getElementById("last-run-stats").textContent = "";
+  document.getElementById("last-run-note").hidden = true;
   ensureRunHistory().then(function (runs) {
-    document.getElementById("whoami").textContent = "Runner · ID " + runs[0].athlete;
+    document.getElementById("whoami").textContent = "Athlete ID " + runs[0].athlete;
     var triples = runs[0].triples; // history is sorted newest first
     currentTriples = triples;
     var mode = getRunnerMode(session);
     out.textContent = RunSummary.buildSummary(triples, mode);
+    drawLastRunFacts(triples);
   }).catch(function (err) {
     out.textContent = "Could not load run data (data/workouts.csv): " + err.message +
       ". If you opened this page as a local file, serve the folder with a static web server instead.";
@@ -305,8 +399,10 @@ function drawKpiCards(cards) {
     var head = el("div", "kpi-card__head");
     head.appendChild(el("h4", "", c.title));
     if (c.reason) {
-      var why = el("button", "btn-why", "Why this?");
+      var why = el("button", "btn-why", "i"); // design's round "Show metric explanation" button
       why.type = "button";
+      why.title = "Why this?";
+      why.setAttribute("aria-label", "Why this? " + c.title);
       why.setAttribute("aria-haspopup", "dialog");
       why.addEventListener("click", function () { openReason(c); });
       head.appendChild(why);
@@ -728,16 +824,153 @@ function renderKpis(session) {
     var ctx = RunSummary.buildKpiContext(d.rows, d.uid, d.ts);
     if (!ctx) {
       meta.textContent = "No usable runs found for runner " + d.uid + ".";
+      clearOverviewCards();
       return;
     }
     var first = ctx.runs[0].date, last = ctx.runs[ctx.runs.length - 1].date;
     meta.textContent = "Runner " + ctx.athlete + ": " + ctx.runs.length + " runs from " + first + " to " + last +
       " (real start dates from workouts.csv)." + tsNote;
+    drawWeekCard(ctx);
+    drawMixCard(ctx);
+    drawProfileCard(ctx.athlete, token);
     drawKpiCards(RunSummary.kpiCards(ctx, mode));
   }).catch(function (err) {
     if (token !== kpiToken) return;
     meta.textContent = "Could not load KPI data: " + err.message;
+    clearOverviewCards();
   });
+}
+
+// ---------- Overview cards (Tempo design; numbers from summary.js, real workouts.csv rows) ----------
+var FOCUS_CHIP = { Continuous: ["Continuous", "chip--continuous"], StopAndGo: ["Stop-and-go", "chip--stopgo"] };
+function focusChip(key) {
+  var f = FOCUS_CHIP[key] || ["Unclassified", "chip--unclassified"];
+  return el("span", "chip " + f[1], f[0]);
+}
+// Label, big figure + unit, optional caption.
+function statEl(label, value, unit, note, size) {
+  var d = el("div", "stat");
+  d.appendChild(el("span", "stat__label", label));
+  var v = el("span", "stat__value" + (size ? " stat__value--" + size : ""), value);
+  if (unit) v.appendChild(el("small", "", unit));
+  d.appendChild(v);
+  if (note) d.appendChild(el("span", "stat__note", note));
+  return d;
+}
+function cardHead(box, title, sub, tag) {
+  var head = el("div", "card__head"), txt = el("div");
+  txt.appendChild(el("h2", "card__title", title));
+  if (sub) txt.appendChild(el("p", "card__sub", sub));
+  head.appendChild(txt);
+  if (tag) head.appendChild(el("span", "tag", tag));
+  box.appendChild(head);
+}
+function fmtHours(min) {
+  var m = Math.round(min), h = Math.floor(m / 60);
+  return h ? h + "h " + (m % 60) + "m" : m + " min";
+}
+
+function clearOverviewCards() {
+  ["week-card", "mix-card", "profile-card"].forEach(function (id) {
+    var box = document.getElementById(id);
+    box.textContent = "";
+    box.hidden = true;
+  });
+}
+
+// Last run: run-focus chip and the four recorded figures (design "Last run" card).
+function drawLastRunFacts(triples) {
+  var get = function (p) { for (var i = 0; i < triples.length; i++) if (triples[i].p === p) return triples[i].o; };
+  var focus = RunSummary.focusOf(triples);
+  var chips = document.getElementById("last-run-chips");
+  chips.textContent = "";
+  chips.appendChild(focusChip(focus ? focus.key : null));
+  var stats = document.getElementById("last-run-stats");
+  stats.textContent = "";
+  var km = get("distanceKm"), min = get("durationMinutes"), hr = get("hrMean"), up = get("altitudeGain");
+  if (km !== undefined) stats.appendChild(statEl("Distance", (Math.round(km * 10) / 10).toFixed(1), "km"));
+  if (min !== undefined) stats.appendChild(statEl("Duration", String(Math.round(min)), "min"));
+  if (hr !== undefined) stats.appendChild(statEl("Avg. HR", String(Math.round(hr)), "bpm"));
+  if (up !== undefined) stats.appendChild(statEl("Ascent", String(Math.round(up)), "m"));
+  document.getElementById("last-run-note").hidden = !focus;
+}
+
+// Latest recorded week: the ISO week of the runner's last real run.
+function drawWeekCard(ctx) {
+  var w = RunSummary.latestWeekKpi(ctx.runs), box = document.getElementById("week-card");
+  box.textContent = "";
+  cardHead(box, "Latest recorded week", w.range + " · " + w.label, "7-day summary");
+  var grid = el("div", "week-grid");
+  grid.appendChild(statEl("Weekly distance", (Math.round(w.km * 10) / 10).toFixed(1), "km", "Week of your last recorded run", "xl"));
+  var right = el("div", "week-stats");
+  right.appendChild(statEl("Running time", fmtHours(w.minutes), "", "Total duration", "md"));
+  right.appendChild(statEl("Activities", String(w.sessions), w.sessions === 1 ? "run" : "runs", "This week", "md"));
+  right.appendChild(statEl("Consistency", String(w.streak), w.streak === 1 ? "week" : "weeks", "Active streak", "md"));
+  right.appendChild(statEl("Average pace", w.pace === null ? "–" : RunSummary.fmtPace(w.pace), "/km", "Weekly average", "md"));
+  grid.appendChild(right);
+  box.appendChild(grid);
+  box.hidden = false;
+}
+
+// Run-focus mix: share of the runner's runs per k-means run focus.
+function drawMixCard(ctx) {
+  var mix = RunSummary.focusMix(ctx.runs), box = document.getElementById("mix-card");
+  box.textContent = "";
+  cardHead(box, "Your run focus", "Share of your " + ctx.runs.length + " recorded runs");
+  var sw = { "Continuous": "sw-continuous", "Stop-and-go": "sw-stopgo", "Unclassified": "sw-unclassified" };
+  var bar = el("div", "mix-bar"), legend = el("div", "legend");
+  bar.setAttribute("role", "img");
+  bar.setAttribute("aria-label", mix.filter(function (m) { return m.n; }).map(function (m) { return m.label + " " + Math.round(m.share * 100) + " %"; }).join(", "));
+  mix.forEach(function (m) {
+    if (!m.n) return;
+    var seg = el("i", sw[m.label]);
+    seg.style.width = (m.share * 100) + "%";
+    bar.appendChild(seg);
+    var item = el("span");
+    item.appendChild(el("i", sw[m.label]));
+    item.appendChild(document.createTextNode(m.label + " " + Math.round(m.share * 100) + "%"));
+    legend.appendChild(item);
+  });
+  box.appendChild(bar);
+  box.appendChild(legend);
+  var top = mix.slice().sort(function (a, b) { return b.n - a.n; })[0];
+  box.appendChild(el("p", "card__text", top.label === "Unclassified" ? "Most of your runs have no run focus label."
+    : "Most of your recorded runs are " + top.label.toLowerCase() + " runs (" + Math.round(top.share * 100) + " %)."));
+  box.appendChild(el("p", "insight", "Continuous: an even pace with hardly any slow stretches. Stop-and-go: a pace broken up by slow stretches, like walk breaks or traffic lights."));
+  box.hidden = false;
+}
+
+// Running profile: the athlete-level k-means pattern from users.csv (shown only when the runner has one).
+var userRows = null, usersPromise = null;
+function loadUsers() {
+  if (userRows) return Promise.resolve(userRows);
+  if (!usersPromise) {
+    usersPromise = fetch("data/users.csv")
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(function (text) { userRows = RunSummary.parseCsv(text); return userRows; })
+      .catch(function (err) { usersPromise = null; throw err; });
+  }
+  return usersPromise;
+}
+function drawProfileCard(uid, token) {
+  var box = document.getElementById("profile-card");
+  box.hidden = true;
+  box.textContent = "";
+  loadUsers().then(function (rows) {
+    if (token !== kpiToken) return;
+    var p = RunSummary.runningPattern(rows, uid);
+    if (!p) return; // athletes with fewer than ten runs were not clustered
+    cardHead(box, "My running profile", "Your training pattern");
+    box.firstChild.firstChild.className = "card__title card__title--lg";
+    var orb = el("div", "profile-orb"), img = el("img");
+    img.src = "img/orb.svg"; img.width = 184; img.height = 184; img.alt = "";
+    orb.appendChild(img);
+    box.appendChild(orb);
+    box.appendChild(el("p", "eyebrow", "Running pattern"));
+    box.appendChild(el("p", "profile-name", p.label + "."));
+    box.appendChild(el("p", "profile-text", p.text + " Found by clustering all your recorded runs."));
+    box.hidden = false;
+  }).catch(function () { /* the profile card is optional */ });
 }
 
 document.getElementById("kpi-runner-show").addEventListener("click", function () {
@@ -760,26 +993,27 @@ function fmtWhen(d) {
     pad2(d.getHours()) + ":" + pad2(d.getMinutes());
 }
 
+// Activity table rows: run focus chip, date (history) or runner (search), distance, duration, workout id.
 function renderRunItems(ul, runs, withTime) {
   ul.textContent = "";
+  var head = el("li", "run-list__head");
+  [ "Run focus", withTime ? "Date" : "Runner", "Distance", "Duration", "Workout" ].forEach(function (h) { head.appendChild(el("span", "", h)); });
+  ul.appendChild(head);
   runs.forEach(function (r) {
     var li = document.createElement("li");
-    if (withTime) {
-      var w = document.createElement("span");
-      w.className = "when";
-      w.textContent = fmtWhen(r.when);
-      li.appendChild(w);
-    }
-    li.appendChild(document.createTextNode(RunSummary.formatRun(r) + (withTime ? "" : " — runner " + r.athlete)));
+    li.appendChild(focusChip(r.cls));
+    li.appendChild(el("span", "when", withTime ? fmtWhen(r.when) : "Runner " + r.athlete));
+    li.appendChild(el("span", "", r.km === null ? "? km" : r.km.toFixed(1) + " km"));
+    li.appendChild(el("span", "", r.minutes === null ? "? min" : r.minutes + " min"));
+    li.appendChild(el("span", "", "#" + r.id));
+    li.setAttribute("aria-label", RunSummary.formatRun(r) + (withTime ? ", " + fmtWhen(r.when) : ", runner " + r.athlete));
     ul.appendChild(li);
   });
 }
 
 function setListMessage(ul, msg) {
   ul.textContent = "";
-  var li = document.createElement("li");
-  li.textContent = msg;
-  ul.appendChild(li);
+  ul.appendChild(el("li", "run-list__msg", msg));
 }
 
 // Generated once per page load: ONE random runner's runs, timestamps within the last 7 days.
@@ -889,9 +1123,5 @@ if (typeof window !== "undefined" && window.addEventListener) {
   if (session && session.role) showApp(session); else showLogin();
 })();
 </script>
-<nav class="corner-links" aria-label="Info">
-  <a href="privacy.html">Privacy</a>
-  <a href="technical.html">Technical</a>
-</nav>
 </body>
 </html>
