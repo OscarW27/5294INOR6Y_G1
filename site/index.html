@@ -857,9 +857,9 @@ function statEl(label, value, unit, note, size) {
   if (note) d.appendChild(el("span", "stat__note", note));
   return d;
 }
-function cardHead(box, title, sub, tag) {
+function cardHead(box, title, sub, tag, titleCls) {
   var head = el("div", "card__head"), txt = el("div");
-  txt.appendChild(el("h2", "card__title", title));
+  txt.appendChild(el("h2", "card__title" + (titleCls ? " " + titleCls : ""), title));
   if (sub) txt.appendChild(el("p", "card__sub", sub));
   head.appendChild(txt);
   if (tag) head.appendChild(el("span", "tag", tag));
@@ -960,8 +960,7 @@ function drawProfileCard(uid, token) {
     if (token !== kpiToken) return;
     var p = RunSummary.runningPattern(rows, uid);
     if (!p) return; // athletes with fewer than ten runs were not clustered
-    cardHead(box, "My running profile", "Your training pattern");
-    box.firstChild.firstChild.className = "card__title card__title--lg";
+    cardHead(box, "My running profile", "Your training pattern", null, "card__title--lg");
     var orb = el("div", "profile-orb"), img = el("img");
     img.src = "img/orb.svg"; img.width = 184; img.height = 184; img.alt = "";
     orb.appendChild(img);
