@@ -1,4 +1,5 @@
-# Design system — RunTracker analytics
+# Design system 
+Design is based on : https://www.figma.com/design/tveivJvnljFBXnvJA1xbgz/Tempo?node-id=0-1&p=f&t=kIPnoR6S8sXBI0Qg-0
 
 Light-theme, data-first editorial aesthetic for the Endomondo running and heart-rate
 analytics mockup. The source of truth is [site/css/tokens.css](site/css/tokens.css);
