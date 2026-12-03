@@ -606,15 +606,18 @@
   // up to the runner's last run (the data is historical, so "now" would show an empty calendar).
   // level 1-4 scales with the busiest day (level = ceil(4 * score / max)); 0 = no runs that day.
   var STREAK_WEEKS = 26;
-  function streakCalendar(runs) {
+  // scoreOf(run) is optional: when given (Advanced: training load per run) a day's score is the sum
+  // of its runs' scores instead of run minutes x km.
+  function streakCalendar(runs, scoreOf) {
     var byDay = {}, max = 0;
     runs.forEach(function (r) {
       var d = byDay[r.day] || (byDay[r.day] = { day: r.day, runs: 0, minutes: 0, km: 0, score: 0, level: 0 });
       d.runs++; d.minutes += r.minutes; d.km += r.km;
+      if (scoreOf) d.score += scoreOf(r);
     });
     for (var k in byDay) {
       var d = byDay[k];
-      d.score = d.minutes * d.km;
+      if (!scoreOf) d.score = d.minutes * d.km;
       if (d.score > max) max = d.score;
     }
     for (var k2 in byDay) {
@@ -626,12 +629,55 @@
   }
 
   // Share of the runner's runs per run focus (the CSV run_focus label); unlabelled runs are counted as unclassified.
+  // Also per focus: pace (total minutes / total km) and mean heart rate, for the Advanced comparison.
   function focusMix(runs) {
-    var counts = { "Continuous": 0, "Stop-and-go": 0, "Unclassified": 0 };
-    runs.forEach(function (r) { counts[FOCUS[r.row && r.row.run_focus] ? r.row.run_focus : "Unclassified"]++; });
-    return Object.keys(counts).map(function (label) {
-      return { label: label, n: counts[label], share: runs.length ? counts[label] / runs.length : 0 };
+    var counts = { "Continuous": 0, "Stop-and-go": 0, "Unclassified": 0 }, acc = {};
+    runs.forEach(function (r) {
+      var f = FOCUS[r.row && r.row.run_focus] ? r.row.run_focus : "Unclassified";
+      counts[f]++;
+      var a = acc[f] || (acc[f] = { km: 0, minutes: 0, hr: 0 });
+      a.km += r.km; a.minutes += r.minutes; a.hr += r.hrMean;
     });
+    return Object.keys(counts).map(function (label) {
+      var a = acc[label], n = counts[label];
+      return { label: label, n: n, share: runs.length ? n / runs.length : 0,
+        pace: a && a.km > 0 ? a.minutes / a.km : null, hr: a && n ? a.hr / n : null };
+    });
+  }
+
+  // Advanced profile: this runner's athlete-level features (users.csv) next to the mean of their
+  // running pattern (k-means cluster). Pace in min/km, beats per km = mean HR x pace.
+  function patternProfile(userRows, uid) {
+    var id = String(uid), me = null, groups = {}, all = {};
+    function feats(r) {
+      var n = parseFloat(r.workouts), km = parseFloat(r.total_km), speed = parseFloat(r.speed_mean), hr = parseFloat(r.hr_mean);
+      var weeks = Math.max(1, (parseDay(r.last_date) - parseDay(r.first_date)) / 7);
+      if (!(n > 0) || !(speed > 0) || !(hr > 0) || isNaN(km) || isNaN(weeks)) return null;
+      var pace = 60 / speed;
+      return { runsPerWeek: n / weeks, kmPerRun: km / n, pace: pace, hr: hr, beatsPerKm: hr * pace };
+    }
+    var keys = ["runsPerWeek", "kmPerRun", "pace", "hr", "beatsPerKm"];
+    userRows.forEach(function (r) {
+      var f = feats(r), label = r.running_pattern;
+      if (!f || !PATTERNS[label]) return;
+      if (r.user_id === id) me = { label: label, f: f };
+      var g = groups[label] || (groups[label] = { n: 0, sum: {} });
+      g.n++;
+      keys.forEach(function (k) { g.sum[k] = (g.sum[k] || 0) + f[k]; (all[k] = all[k] || []).push(f[k]); });
+    });
+    if (!me) return null;
+    var others = Object.keys(groups).filter(function (l) { return l !== me.label; })[0];
+    var mean = function (g) { var o = {}; keys.forEach(function (k) { o[k] = g.sum[k] / g.n; }); return o; };
+    // Strip range = 5th to 95th percentile of all clustered runners, so a few extreme runners
+    // do not squeeze everyone else into one corner (values outside are pinned to the ends).
+    var lo = {}, hi = {};
+    keys.forEach(function (k) {
+      var v = all[k].slice().sort(function (a, b) { return a - b; });
+      lo[k] = v[Math.floor(0.05 * (v.length - 1))];
+      hi[k] = v[Math.ceil(0.95 * (v.length - 1))];
+    });
+    return { label: me.label, text: PATTERNS[me.label], me: me.f, group: mean(groups[me.label]), groupSize: groups[me.label].n,
+      otherLabel: others || null, other: others ? mean(groups[others]) : null, lo: lo, hi: hi };
   }
 
   // Athlete-level running pattern (users.csv running_pattern, from the k-means clustering of athletes).
@@ -757,10 +803,6 @@
       scatter: strainScatter(ms, s), wide: true
     });
 
-    cards.push({
-      id: "not_available_expert", placeholder: true, title: "Not available in this dataset",
-      lines: ["Plan adherence needs user-supplied training plan metadata or workout tags; not in the data."]
-    });
     return cards;
   }
 
@@ -819,13 +861,6 @@
       ],
       caveat: "This is a training signal, not a medical diagnosis. Heat, hills, caffeine, poor sleep or a loose chest strap can also raise heart rate. The +5 bpm flag line is our choice, not a value from the literature.",
       sources: ["halson2014", "Bourdon2017", "Seshadri2019", "Ni2019"]
-    },
-    not_available_expert: {
-      why: [
-        "Comparing planned with completed training would show whether the load in the other charts was intended, which is part of monitoring the training process (Bourdon et al., 2017)."
-      ],
-      caveat: "This needs a training plan or session tags, which the Endomondo data does not have.",
-      sources: ["Bourdon2017", "Ni2019"]
     }
   };
 
@@ -853,7 +888,7 @@
     searchIndex: searchIndex,
     // Overview cards
     fmtDay: fmtDay, fmtRange: fmtRange, latestWeekKpi: latestWeekKpi, streakCalendar: streakCalendar, focusMix: focusMix,
-    runningPattern: runningPattern, focusOf: focusOf
+    runningPattern: runningPattern, patternProfile: patternProfile, focusOf: focusOf
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RunSummary = api;

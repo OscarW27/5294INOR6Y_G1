@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
 <link rel="stylesheet" href="css/tokens.css?v=20261130b">
-<link rel="stylesheet" href="css/components.css?v=20261203x">
+<link rel="stylesheet" href="css/components.css?v=20261203y">
 <script src="sidebar.js?v=20261130b"></script>
 <script id="auth-gate">
 // No sidebar until a workspace is picked; set before the first paint so the welcome screen never flashes it.
@@ -58,7 +58,6 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
   </div>
   <div class="ws-grid">
     <section class="ws-card" aria-labelledby="ws-runner">
-      <button type="button" class="card-close" aria-label="Close card">×</button>
       <div class="ws-art ws-art--runner"><img src="img/welcome-runner.svg" width="402" height="170" alt=""></div>
       <p class="eyebrow">Personal workspace</p>
       <h2 id="ws-runner">Runner</h2>
@@ -67,7 +66,6 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
       <button type="button" class="role-card ws-enter" data-role="Beginner runner">Enter workspace <img src="img/arrow-right.svg" width="19" height="19" alt=""></button>
     </section>
     <section class="ws-card" aria-labelledby="ws-pro">
-      <button type="button" class="card-close" aria-label="Close card">×</button>
       <div class="ws-art ws-art--pro"><img src="img/welcome-professional.svg" width="402" height="170" alt=""></div>
       <p class="eyebrow">Professional workspace</p>
       <h2 id="ws-pro">Professional</h2>
@@ -75,12 +73,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
       <div class="ws-modes"><button type="button" class="role-card" data-role="Coach">Coaching</button> · <button type="button" class="role-card" data-role="Medical professional">Medical monitoring</button></div>
       <button type="button" class="role-card ws-enter" data-role="Coach">Enter workspace <img src="img/arrow-right.svg" width="19" height="19" alt=""></button>
     </section>
-    <button type="button" id="ws-restore" class="btn btn--ghost" hidden>Show workspaces again</button>
   </div>
-  <footer class="welcome-foot app-foot">
-    <span>Tempo · Information Organisation · Endomondo historical data · prototype</span>
-    <nav aria-label="Info"><a href="privacy.html">Privacy</a><a href="technical.html">Technical</a></nav>
-  </footer>
 </div>
 
 <div id="app" class="page" hidden>
@@ -111,14 +104,14 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
         <div id="last-run-compare" class="compare" hidden></div>
       </section>
     </div>
-    <div class="ov-row ov-row--split">
+    <div id="kpi-cards" class="kpi-cards"></div>
+    <div id="mix-row" class="ov-row ov-row--split">
       <section id="mix-card" class="card card--signature" hidden></section>
     </div>
-    <div class="ov-row ov-row--even">
+    <div id="calendar-row" class="ov-row ov-row--even">
       <section id="streak-card" class="card" hidden></section>
       <section id="weekly-km-card" class="card" hidden></section>
     </div>
-    <div id="kpi-cards" class="kpi-cards"></div>
   </section>
 
   <section id="run-history" class="card" hidden>
@@ -179,7 +172,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 </div>
 
-<script src="summary.js?v=20261203b"></script>
+<script src="summary.js?v=20261203c"></script>
 <script>
 // ---------- fake auth (no real backend) ----------
 var SESSION_KEY = "runtracker_session";
@@ -305,18 +298,12 @@ document.querySelectorAll(".role-card").forEach(function (card) {
   });
 });
 
-// Hero-page workspace cards are closable as a whole; closed for this view only (a refresh brings them back).
-document.querySelectorAll(".ws-card .card-close").forEach(function (btn) {
-  btn.addEventListener("click", function () {
-    btn.closest(".ws-card").hidden = true;
-    var anyVisible = false;
-    document.querySelectorAll(".ws-card").forEach(function (c) { if (!c.hidden) anyVisible = true; });
-    document.getElementById("ws-restore").hidden = anyVisible;
+// The whole workspace card is clickable: a click anywhere outside the mode links enters the default workspace.
+document.querySelectorAll(".ws-card").forEach(function (card) {
+  card.addEventListener("click", function (e) {
+    if (e.target.closest(".role-card")) return; // Basic/Advanced etc. handle their own role
+    card.querySelector(".ws-enter").click();
   });
-});
-document.getElementById("ws-restore").addEventListener("click", function () {
-  document.querySelectorAll(".ws-card").forEach(function (c) { c.hidden = false; });
-  this.hidden = true;
 });
 
 document.getElementById("logout-link").addEventListener("click", function (e) {
@@ -349,6 +336,7 @@ document.getElementById("runner-mode-toggle").addEventListener("click", function
   // Re-write the shown run summary in the newly chosen mode.
   if (currentTriples) {
     document.getElementById("random-run-text").textContent = RunSummary.buildSummary(currentTriples, mode);
+    drawLastRunFacts(currentTriples); // Advanced swaps ascent for beats per km
   }
   var session = getSession();
   if (isRunner(session)) renderKpis(session); // Beginner and Expert show different KPI cards
@@ -854,11 +842,12 @@ function renderKpis(session) {
     meta.textContent = "Runner " + ctx.athlete + ": " + ctx.runs.length + " runs from " + first + " to " + last +
       " (real start dates from workouts.csv)." + tsNote;
     lastKpiCtx = ctx;
+    arrangeOverview(mode);
     drawWeekCard();
-    drawMixCard(ctx);
-    drawProfileCard(ctx.athlete, token);
-    drawStreakCard(ctx);
-    drawWeeklyKmCard(ctx);
+    drawMixCard(ctx, mode);
+    drawProfileCard(ctx.athlete, token, mode);
+    drawStreakCard(ctx, mode);
+    if (mode !== "Expert") drawWeeklyKmCard(ctx); // Advanced shows weekly km in the training-load card instead
     drawKpiCards(RunSummary.kpiCards(ctx, mode));
   }).catch(function (err) {
     if (token !== kpiToken) return;
@@ -894,6 +883,17 @@ function cardHead(box, title, sub, tag, titleCls) {
 function fmtHours(min) {
   var m = Math.round(min), h = Math.floor(m / 60);
   return h ? h + "h " + (m % 60) + "m" : m + " min";
+}
+
+// Basic: run-focus card on its own row, calendar next to weekly kilometres.
+// Advanced: weekly kilometres is replaced by the training-load card, so run focus sits next to the calendar.
+function arrangeOverview(mode) {
+  var expert = mode === "Expert", mix = document.getElementById("mix-card");
+  var mixRow = document.getElementById("mix-row"), calRow = document.getElementById("calendar-row");
+  if (expert) calRow.appendChild(mix); else mixRow.appendChild(mix);
+  mixRow.hidden = expert;
+  var km = document.getElementById("weekly-km-card");
+  if (expert) { km.textContent = ""; km.hidden = true; }
 }
 
 function clearOverviewCards() {
@@ -953,11 +953,12 @@ function attachStreakTip(box, tip, cell, lines) {
 
 // GitHub-style streak calendar: one column per week (Mon-Sun rows); cell green level comes from
 // RunSummary.streakCalendar (run minutes x km per day, 1-4 against the busiest day).
-function drawStreakCard(ctx) {
-  var box = document.getElementById("streak-card");
+function drawStreakCard(ctx, mode) {
+  var box = document.getElementById("streak-card"), expert = mode === "Expert";
   box.textContent = "";
-  var cal = RunSummary.streakCalendar(ctx.runs);
-  cardHead(box, "Run calendar", null, "Past 6 months");
+  // Advanced colours a day by training load (minutes x zone intensity score), Basic by run time x distance.
+  var cal = expert ? RunSummary.streakCalendar(ctx.metrics, function (m) { return m.load; }) : RunSummary.streakCalendar(ctx.runs);
+  cardHead(box, expert ? "Training load calendar" : "Run calendar", null, "Past 6 months");
   var tip = el("div", "chart-tip");
   tip.hidden = true;
   box.appendChild(tip);
@@ -968,7 +969,7 @@ function drawStreakCard(ctx) {
   var active = 0;
   for (var k in cal.byDay) if (cal.byDay[k].level > 0) active++;
   grid.setAttribute("aria-label", "Calendar of the last " + cal.weeks + " weeks; " + active +
-    " days with runs, darker green means more run time times distance.");
+    " days with runs, darker green means " + (expert ? "a higher training load." : "more run time times distance."));
   var prevMonth = "";
   for (var w = cal.firstWeek; w <= cal.lastWeek; w++) {
     var monday = w * 7 - 3; // weekIndex * 7 is that week's Thursday
@@ -982,6 +983,7 @@ function drawStreakCard(ctx) {
       var lines = d
         ? [date, d.runs + (d.runs === 1 ? " run" : " runs"), (Math.round(d.km * 10) / 10) + " km in " + Math.round(d.minutes) + " min"]
         : [date, "No runs"];
+      if (d && expert) lines.push("Training load " + Math.round(d.score));
       cell.setAttribute("aria-label", lines.join(", "));
       cell.tabIndex = 0;
       attachStreakTip(box, tip, cell, lines);
@@ -990,9 +992,9 @@ function drawStreakCard(ctx) {
   }
   box.appendChild(months);
   box.appendChild(grid);
-  var legend = el("div", "streak-legend", "Less ");
+  var legend = el("div", "streak-legend", expert ? "Lower load " : "Less ");
   for (var lv = 0; lv <= 4; lv++) legend.appendChild(el("i", "streak-cell streak-" + lv));
-  legend.appendChild(document.createTextNode(" More"));
+  legend.appendChild(document.createTextNode(expert ? " Higher load" : " More"));
   box.appendChild(legend);
   box.hidden = false;
 }
@@ -1003,12 +1005,15 @@ function drawLastRunFacts(triples) {
   var stats = document.getElementById("last-run-stats");
   stats.textContent = "";
   var km = get("distanceKm"), min = get("durationMinutes"), hr = get("hrMean"), up = get("altitudeGain");
+  var expert = getRunnerMode(getSession() || {}) === "Expert";
   if (km !== undefined) stats.appendChild(statEl("Distance", (Math.round(km * 10) / 10).toFixed(1), "km"));
   if (min !== undefined) stats.appendChild(statEl("Duration", String(Math.round(min)), "min"));
   if (km > 0 && min > 0) stats.appendChild(statEl("Pace", RunSummary.fmtPace(min / km), "/km"));
   if (hr !== undefined) stats.appendChild(statEl("Avg. HR", String(Math.round(hr)), "bpm"));
-  if (up !== undefined) stats.appendChild(statEl("Ascent", String(Math.round(up)), "m"));
-  lastRunFacts = { km: km, minutes: min, hrMean: hr, ascent: up };
+  // Advanced: cardiac cost (heart beats per km = mean HR x pace) instead of ascent; ascent moves to the comparison.
+  if (expert && hr !== undefined && km > 0 && min > 0) stats.appendChild(statEl("Beats / km", String(Math.round(hr * min / km)), ""));
+  else if (up !== undefined) stats.appendChild(statEl("Ascent", String(Math.round(up)), "m"));
+  lastRunFacts = { id: String(get("workoutId")), km: km, minutes: min, hrMean: hr, ascent: up };
   drawWeekCard();
 }
 
@@ -1034,6 +1039,7 @@ function drawWeekCard() {
   var ctx = lastKpiCtx, run = lastRunFacts, box = document.getElementById("last-run-compare");
   if (!ctx || !run) return; // wait until both the shown run and the KPI data are there
   box.textContent = "";
+  if (getRunnerMode(getSession() || {}) === "Expert") { drawAdvancedCompare(ctx, run, box); return; }
   var head = el("div", "cmp-head");
   head.appendChild(el("h3", "cmp-title", "Compared with your weekly averages"));
   head.appendChild(el("span", "cmp-sub", "Your last run against your average week"));
@@ -1070,8 +1076,66 @@ function drawWeekCard() {
   box.hidden = false;
 }
 
+// Advanced comparison: the last run against the runner's per-run averages (efficiency, not volume),
+// then its time in heart-rate zones next to the runner's average split.
+function drawAdvancedCompare(ctx, run, box) {
+  var ms = ctx.metrics, n = ms.length;
+  var head = el("div", "cmp-head");
+  head.appendChild(el("h3", "cmp-title", "Compared with your averages"));
+  head.appendChild(el("span", "cmp-sub", "Per-run averages over your " + n + " recorded runs"));
+  box.appendChild(head);
+  var sum = { km: 0, minutes: 0, hr: 0, bpk: 0, apk: 0, apkN: 0, low: 0, mod: 0, high: 0 };
+  ms.forEach(function (m) {
+    sum.km += m.km; sum.minutes += m.minutes; sum.hr += m.hrMean; sum.bpk += m.beatsPerKm;
+    if (m.ascentPerKm !== null) { sum.apk += m.ascentPerKm; sum.apkN++; }
+    sum.low += m.zones.low * m.minutes; sum.mod += m.zones.mod * m.minutes; sum.high += m.zones.high * m.minutes;
+  });
+  var avg = { pace: sum.minutes / sum.km, hr: sum.hr / n, bpk: sum.bpk / n, apk: sum.apkN ? sum.apk / sum.apkN : null };
+  var me = null;
+  for (var i = 0; i < n; i++) if (String(ms[i].id) === run.id) { me = ms[i]; break; }
+  var f0 = function (x) { return String(Math.round(x)); };
+  if (run.km > 0 && run.minutes > 0) {
+    var rp = run.minutes / run.km, dsec = Math.round((rp - avg.pace) * 60);
+    box.appendChild(cmpRow("Pace", RunSummary.fmtPace(rp) + " /km",
+      Math.abs(dsec) < 1 ? "right on your average pace" : Math.abs(dsec) + " s/km " + (dsec < 0 ? "faster" : "slower") + " than average",
+      Math.min(avg.pace / rp, rp / avg.pace), "avg " + RunSummary.fmtPace(avg.pace) + " /km"));
+  }
+  if (run.hrMean !== undefined) {
+    var dh = Math.round(run.hrMean - avg.hr);
+    box.appendChild(cmpRow("Avg. HR", f0(run.hrMean) + " bpm",
+      dh === 0 ? "right on your average" : Math.abs(dh) + " bpm " + (dh > 0 ? "above" : "below") + " average",
+      run.hrMean / Math.max(run.hrMean, avg.hr), "avg " + f0(avg.hr) + " bpm"));
+  }
+  if (run.hrMean !== undefined && run.km > 0 && run.minutes > 0) {
+    var bpk = run.hrMean * run.minutes / run.km, pct = Math.round((bpk - avg.bpk) / avg.bpk * 100);
+    box.appendChild(cmpRow("Beats / km", f0(bpk),
+      pct === 0 ? "same cardiac cost as usual" : Math.abs(pct) + " % " + (pct < 0 ? "cheaper (more efficient)" : "costlier (less efficient)") + " than usual",
+      bpk / Math.max(bpk, avg.bpk), "avg " + f0(avg.bpk)));
+  }
+  if (run.ascent !== undefined && run.km > 0 && avg.apk !== null) {
+    var apk = run.ascent / run.km;
+    box.appendChild(cmpRow("Climb / km", f0(apk) + " m",
+      Math.abs(apk - avg.apk) < 0.5 ? "as hilly as usual" : (apk > avg.apk ? "hillier" : "flatter") + " than usual",
+      avg.apk > 0 ? apk / Math.max(apk, avg.apk) : 0, "avg " + f0(avg.apk) + " m"));
+  }
+  if (me) {
+    var tot = sum.low + sum.mod + sum.high;
+    var zones = zonesEl([
+      { label: "This run", low: me.zones.low, mod: me.zones.mod, high: me.zones.high },
+      { label: "Your average", low: sum.low / tot, mod: sum.mod / tot, high: sum.high / tot }
+    ]);
+    zones.classList.add("cmp-zones");
+    box.appendChild(zones);
+    var note = me.zoneSource === "TimeSeriesZones"
+      ? "Zones from the recorded heart-rate time series" + (me.drift !== null ? "; heart-rate drift " + (Math.round(me.drift * 10) / 10) + " % over the run." : ".")
+      : "Zones estimated from this run's average and spread of heart rate (no time series recorded).";
+    box.appendChild(el("p", "cmp-note", note + " Reference max heart rate " + Math.round(ctx.ref) + " bpm."));
+  }
+  box.hidden = false;
+}
+
 // Run-focus mix: share of the runner's runs per k-means run focus.
-function drawMixCard(ctx) {
+function drawMixCard(ctx, mode) {
   var mix = RunSummary.focusMix(ctx.runs), box = document.getElementById("mix-card");
   box.textContent = "";
   cardHead(box, "Your run focus", "Share of your " + ctx.runs.length + " recorded runs");
@@ -1091,6 +1155,22 @@ function drawMixCard(ctx) {
   });
   box.appendChild(bar);
   box.appendChild(legend);
+  if (mode === "Expert") {
+    // Advanced: how the two run types differ in pace and heart rate.
+    var table = el("table", "data-table mix-table"), thead = el("tr");
+    ["Run focus", "Runs", "Pace", "Avg. HR"].forEach(function (h) { thead.appendChild(el("th", "", h)); });
+    table.appendChild(thead);
+    mix.forEach(function (m) {
+      if (!m.n) return;
+      var tr = el("tr");
+      tr.appendChild(el("td", "", m.label));
+      tr.appendChild(el("td", "", String(m.n)));
+      tr.appendChild(el("td", "", m.pace === null ? "–" : RunSummary.fmtPace(m.pace) + " /km"));
+      tr.appendChild(el("td", "", m.hr === null ? "–" : Math.round(m.hr) + " bpm"));
+      table.appendChild(tr);
+    });
+    box.appendChild(table);
+  }
   box.appendChild(el("p", "insight", "Continuous: an even pace with hardly any slow stretches. Stop-and-go: a pace broken up by slow stretches, like walk breaks or traffic lights."));
   box.hidden = false;
 }
@@ -1107,7 +1187,7 @@ function loadUsers() {
   }
   return usersPromise;
 }
-function drawProfileCard(uid, token) {
+function drawProfileCard(uid, token, mode) {
   var box = document.getElementById("profile-card");
   box.hidden = true;
   box.textContent = "";
@@ -1115,6 +1195,10 @@ function drawProfileCard(uid, token) {
     if (token !== kpiToken) return;
     var p = RunSummary.runningPattern(rows, uid);
     if (!p) return; // athletes with fewer than ten runs were not clustered
+    if (mode === "Expert") {
+      var pp = RunSummary.patternProfile(rows, uid);
+      if (pp) { drawAdvancedProfile(box, pp); return; }
+    }
     cardHead(box, "My running profile", "Your training pattern", null, "card__title--lg");
     var orb = el("div", "profile-orb"), img = el("img");
     img.src = "img/orb.svg"; img.width = 184; img.height = 184; img.alt = "";
@@ -1123,14 +1207,61 @@ function drawProfileCard(uid, token) {
     box.appendChild(el("p", "eyebrow", "Running pattern"));
     box.appendChild(el("p", "profile-name", p.label + "."));
     box.appendChild(el("p", "profile-text", p.text + " Found by clustering all your recorded runs."));
-    var cta = el("a", "btn btn--primary profile-cta", "View your activities");
-    cta.href = "#history"; // the hashchange handler opens the Activities section
-    var arrow = el("img");
-    arrow.src = "img/arrow-right.svg"; arrow.width = 19; arrow.height = 19; arrow.alt = "";
-    cta.appendChild(arrow);
-    box.appendChild(cta);
+    appendProfileCta(box);
     box.hidden = false;
   }).catch(function () { /* the profile card is optional */ });
+}
+function appendProfileCta(box) {
+  var cta = el("a", "btn btn--primary profile-cta", "View your activities");
+  cta.href = "#history"; // the hashchange handler opens the Activities section
+  var arrow = el("img");
+  arrow.src = "img/arrow-right.svg"; arrow.width = 19; arrow.height = 19; arrow.alt = "";
+  cta.appendChild(arrow);
+  box.appendChild(cta);
+}
+
+// Advanced profile: the cluster label plus the five athlete features that place the runner in it,
+// each on a strip spanning all clustered runners (dot = you, dark tick = your pattern's mean,
+// light tick = the other pattern's mean).
+function drawAdvancedProfile(box, pp) {
+  cardHead(box, "My running profile", "Your pattern against other runners", null, "card__title--lg");
+  box.appendChild(el("p", "eyebrow", "Running pattern"));
+  box.appendChild(el("p", "profile-name", pp.label + "."));
+  var r1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+  var rows = [
+    ["Runs / week", "runsPerWeek", r1, ""],
+    ["Km / run", "kmPerRun", r1, " km"],
+    ["Pace", "pace", RunSummary.fmtPace, " /km"],
+    ["Avg. HR", "hr", function (x) { return String(Math.round(x)); }, " bpm"],
+    ["Beats / km", "beatsPerKm", function (x) { return String(Math.round(x)); }, ""]
+  ];
+  var list = el("div", "pf-list");
+  rows.forEach(function (r) {
+    var k = r[1], lo = pp.lo[k], span = pp.hi[k] - lo || 1;
+    var at = function (v) { return Math.max(0, Math.min(100, (v - lo) / span * 100)) + "%"; };
+    var row = el("div", "pf-row");
+    row.appendChild(el("span", "pf-label", r[0]));
+    row.appendChild(el("span", "pf-val", r[2](pp.me[k]) + r[3]));
+    var track = el("div", "pf-track");
+    if (pp.other) { var o = el("i", "pf-tick pf-tick--other"); o.style.left = at(pp.other[k]); track.appendChild(o); }
+    var g = el("i", "pf-tick"); g.style.left = at(pp.group[k]); track.appendChild(g);
+    var me = el("i", "pf-me"); me.style.left = at(pp.me[k]); track.appendChild(me);
+    track.title = "You " + r[2](pp.me[k]) + r[3] + " · " + pp.label + " mean " + r[2](pp.group[k]) + r[3] +
+      (pp.other ? " · " + pp.otherLabel + " mean " + r[2](pp.other[k]) + r[3] : "");
+    row.appendChild(track);
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+  var key = el("div", "pf-key");
+  key.appendChild(el("span", "", "")).appendChild(el("i", "pf-me"));
+  key.lastChild.appendChild(document.createTextNode("You"));
+  var kg = el("span"); kg.appendChild(el("i", "pf-tick")); kg.appendChild(document.createTextNode(pp.label + " (" + pp.groupSize + " runners)"));
+  key.appendChild(kg);
+  if (pp.other) { var ko = el("span"); ko.appendChild(el("i", "pf-tick pf-tick--other")); ko.appendChild(document.createTextNode(pp.otherLabel)); key.appendChild(ko); }
+  box.appendChild(key);
+  box.appendChild(el("p", "profile-text", "Pattern from k-means clustering of all runners on these features; strips span every clustered runner."));
+  appendProfileCta(box);
+  box.hidden = false;
 }
 
 // ---------- run history + search (runners only; mapping in summary.js) ----------

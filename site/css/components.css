@@ -390,6 +390,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .empty-card { margin-top: 24px; }
 
 /* ---------- KPI cards (existing analysis cards in the Tempo card style) ---------- */
+.kpi-cards:empty { display: none; }
 .kpi-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--grid-gap); margin-top: var(--grid-gap); }
 .kpi-card--wide { grid-column: 1 / -1; }
 .kpi-card ul { margin: var(--space-3) 0 0; padding-left: 1.1rem; color: var(--text-body); line-height: 1.7; }
@@ -677,32 +678,39 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .welcome { min-height: 100vh; display: flex; flex-direction: column; padding: 16px 75px; background: var(--grad-welcome-page); }
 .welcome-intro { text-align: center; padding-top: 28px; }
 .welcome-intro h1 { margin: 10px 0 0; font-size: var(--font-size-display); letter-spacing: -0.06em; line-height: 1.13; }
-.ws-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 438px)); justify-content: center; gap: 24px; margin-top: 28px; }
+.ws-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 520px)); justify-content: center; gap: 32px; margin-top: 40px; margin-bottom: 48px; }
 .ws-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 14px;
+  padding: 20px 20px 28px;
   border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.72);
   border: var(--border-width) solid var(--ink-0);
   box-shadow: var(--shadow-welcome);
+  cursor: pointer;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
-.ws-art { height: 112px; border-radius: 16px; overflow: hidden; display: grid; place-items: center; margin-bottom: 12px; }
-.ws-art img { display: block; width: 100%; height: 112px; }
+.ws-card:hover { transform: translateY(-3px); border-color: var(--lav-500); box-shadow: 0 16px 40px rgba(51, 54, 83, 0.09); }
+.ws-card:hover .ws-enter img { transform: translateX(3px); }
+.ws-card:has(.ws-enter:focus-visible) { border-color: var(--border-focus); }
+.ws-art { height: 150px; border-radius: 16px; overflow: hidden; display: grid; place-items: center; margin-bottom: 24px; }
+.ws-art img { display: block; width: 100%; height: 150px; object-fit: cover; }
 .ws-art--runner { background: var(--grad-welcome-runner); }
 .ws-art--pro { background: var(--grad-welcome-pro); }
-.ws-card h2 { margin: 4px 0 6px; font-size: 21px; letter-spacing: -0.025em; }
-.ws-card p { margin: 0; min-height: 48px; font-size: var(--font-size-body); line-height: 1.65; color: #666a79; }
-.ws-modes { display: flex; align-items: center; gap: 4px; padding-top: 10px; font-size: var(--font-size-small); font-weight: 700; color: #62658d; }
+.ws-card > :not(.ws-art) { margin-left: 8px; margin-right: 8px; }
+.ws-card .eyebrow { margin: 0 0 8px; }
+.ws-card h2 { margin: 0 0 10px; font-size: 24px; letter-spacing: -0.025em; }
+.ws-card p:not(.eyebrow) { margin: 0; min-height: 3.3em; font-size: var(--font-size-body); line-height: 1.65; color: #666a79; }
+.ws-modes { display: flex; align-items: center; gap: 6px; padding-top: 16px; font-size: var(--font-size-small); font-weight: 700; color: #62658d; }
 .ws-modes .role-card { font: inherit; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .ws-modes .role-card:hover { color: var(--text-primary); text-decoration: underline; }
 .ws-enter.role-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 12px;
-  padding: 12px 0 0;
+  margin-top: 20px;
+  padding: 18px 0 0;
   border: 0;
   border-top: var(--border-width) solid #e8e9ef;
   background: none;
@@ -715,30 +723,8 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 }
 .ws-enter.role-card:hover img { transform: translateX(3px); }
 .ws-enter img { transition: transform 150ms ease; }
-.welcome-foot { margin-top: auto; padding-top: 16px; text-align: center; font-size: var(--font-size-small); color: #777b88; }
 .welcome .public-head { min-height: 45px; }
 
-/* Round close button in the corner of a hero workspace card */
-.card-close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  font: inherit;
-  font-size: 15px;
-  line-height: 1;
-  color: var(--ink-400);
-  background: var(--surface-card);
-  border: var(--border-width) solid var(--border-strong);
-  border-radius: 50%;
-  cursor: pointer;
-}
-.card-close:hover { border-color: var(--lav-500); color: var(--text-primary); }
-#ws-restore { grid-column: 1 / -1; justify-self: center; }
 
 /* ---------- Sources page (BibTeX) ---------- */
 .bib-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; margin: var(--space-3) 0; }
@@ -781,7 +767,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
   .welcome { padding: 24px 16px; }
   .welcome-intro { padding-top: 40px; }
   .welcome-intro h1 { font-size: 2.75rem; }
-  .ws-grid { margin-top: 40px; }
+  .ws-grid { margin-top: 32px; gap: 20px; }
   .public-page { padding: 24px 16px; }
   .hero { padding: 28px 24px; }
   .hero__orb { opacity: 0.35; right: -40px; }
@@ -821,3 +807,28 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
   .data-table, .page table { display: block; max-width: 100%; overflow-x: auto; }
   .zone-row { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* ---------- Advanced view ---------- */
+/* Profile: one strip per athlete feature; range = 5th-95th percentile of all clustered runners */
+.pf-list { margin-top: 18px; display: grid; gap: 14px; }
+.pf-row { display: grid; grid-template-columns: 6.5rem 5.5rem minmax(0, 1fr); gap: 10px; align-items: center; font-size: var(--font-size-small); }
+.pf-label { color: var(--text-secondary); }
+.pf-val { font-weight: 700; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-track { position: relative; height: 6px; border-radius: 3px; background: var(--lav-200); }
+.pf-me { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface-card); }
+.pf-tick { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--ink-400); }
+.pf-tick--other { background: var(--border-strong); }
+.pf-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: var(--font-size-meta); color: var(--text-secondary); }
+.pf-key span { display: inline-flex; align-items: center; gap: 6px; }
+.pf-key .pf-me, .pf-key .pf-tick { position: static; margin: 0; }
+.pf-key .pf-me { width: 10px; height: 10px; box-shadow: none; }
+.pf-key .pf-tick { height: 12px; }
+.card--profile .pf-list + .pf-key + .profile-text { margin-top: 14px; }
+
+/* Last run comparison: zone split and its source note */
+.cmp-zones { margin-top: 14px; }
+.cmp-zones .zone-row { grid-template-columns: 8rem 1fr; }
+.cmp-note { margin: 8px 0 0; font-size: var(--font-size-meta); color: var(--text-secondary); line-height: 1.6; }
+
+/* Run focus: pace and heart rate per run type */
+.mix-table { margin-top: 16px; }

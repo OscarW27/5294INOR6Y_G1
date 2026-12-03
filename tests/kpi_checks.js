@@ -278,7 +278,7 @@ check("Wording: Beginner plain vs Expert compact; same runner, different text", 
   const b = RS.kpiCards(ctx, "Beginner"), e = RS.kpiCards(ctx, "Expert");
   assert.deepStrictEqual(b, [], "Basic view has no KPI cards");
   assert.deepStrictEqual(e.map(c => c.id), ["training_intensity_distribution", "internal_vs_external_load_coupling",
-    "periodized_load_progression", "physiological_strain_and_fatigue_indicators", "not_available_expert"]);
+    "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
   assert.ok(/^TID /.test(e[0].lines[0]));
 });
 
@@ -460,13 +460,26 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
 
   clickMode(env, "Expert");
   await settle(600);
-  check("toggle to Expert re-renders: 4 expert KPI cards + placeholder, timeseries fetched, same runner", () => {
+  check("toggle to Expert re-renders: 4 expert KPI cards, timeseries fetched, same runner", () => {
     assert.deepStrictEqual(cardIds(env), ["training_intensity_distribution", "internal_vs_external_load_coupling",
-      "periodized_load_progression", "physiological_strain_and_fatigue_indicators", "not_available_expert"]);
+      "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
     assert.ok(env.fetchLog.some(u => /timeseries/.test(u)));
     assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777") === 0);
     const tid = liTexts(env.dom.byId["kpi-cards"].children[0]);
     assert.ok(/Source time-series: 1 run/.test(tid[1]), tid[1]);
+  });
+
+  check("Advanced overview: no Basic cards; efficiency comparison, load calendar, run focus beside it", () => {
+    const byId = env.dom.byId;
+    assert.strictEqual(byId["weekly-km-card"].hidden, true, "weekly km is Basic-only");
+    assert.strictEqual(byId["mix-row"].hidden, true, "run focus moved next to the calendar");
+    const cmp = byId["last-run-compare"];
+    assert.strictEqual(cmp.hidden, false);
+    assert.ok(/Compared with your averages/.test(cmp.textContent), cmp.textContent.slice(0, 80));
+    assert.ok(/Beats \/ km/.test(cmp.textContent) && /Time in heart rate zones/.test(cmp.textContent));
+    assert.ok(!/weekly average/.test(cmp.textContent), "no Basic weekly-average rows");
+    assert.ok(/Training load calendar/.test(byId["streak-card"].textContent));
+    assert.ok(/Beats \/ km/.test(byId["last-run-stats"].textContent), "Advanced last-run figures");
   });
 
   check("rendered Expert cards: stat chips, 3-segment zone bars, bar rows with widths, details block", () => {
@@ -517,6 +530,10 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
   await settle();
   check("toggle back to Beginner restores beginner cards", () => {
     assert.deepStrictEqual(cardIds(env), []);
+    assert.strictEqual(env.dom.byId["weekly-km-card"].hidden, false);
+    assert.strictEqual(env.dom.byId["mix-row"].hidden, false);
+    assert.ok(/Compared with your weekly averages/.test(env.dom.byId["last-run-compare"].textContent));
+    assert.ok(/Run calendar/.test(env.dom.byId["streak-card"].textContent));
   });
 
   const navTo = section => {
@@ -550,7 +567,7 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
   await settle(900);
   check("Advanced runner starts in Expert mode: expert cards for the history runner", () => {
     assert.deepStrictEqual(cardIds(adv), ["training_intensity_distribution", "internal_vs_external_load_coupling",
-      "periodized_load_progression", "physiological_strain_and_fatigue_indicators", "not_available_expert"]);
+      "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
   });
 
   Math.random = realRandom;
