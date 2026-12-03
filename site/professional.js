@@ -101,11 +101,26 @@
     return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ": HTTP " + r.status); return r.text(); });
   }
 
+  // timeseries.csv -> { workout_id: [[t_min, hr|null, speed, altitude], ...] }. Unlike RunSummary.parseTimeseries
+  // this keeps samples without a heart rate, so pace and elevation never depend on the HR sensor.
+  function parseTrace(text) {
+    var lines = text.split(/\r?\n/), head = lines[0].split(","), map = {};
+    var iw = head.indexOf("workout_id"), it = head.indexOf("t_min"), ih = head.indexOf("heart_rate"), is = head.indexOf("speed"), ia = head.indexOf("altitude");
+    for (var i = 1; i < lines.length; i++) {
+      if (!lines[i]) continue;
+      var c = lines[i].split(","), t = parseFloat(c[it]), sp = parseFloat(c[is]), hr = parseFloat(c[ih]), al = parseFloat(c[ia]);
+      if (isNaN(t) || isNaN(sp)) continue;
+      (map[c[iw]] = map[c[iw]] || []).push([t, isNaN(hr) ? null : hr, sp, isNaN(al) ? 0 : al]);
+    }
+    for (var k in map) map[k].sort(function (a, b) { return a[0] - b[0]; });
+    return map;
+  }
+
   function load() {
     if (data) return Promise.resolve(data);
     if (!dataPromise) {
       dataPromise = Promise.all([fetchText("data/users.csv"), fetchText("data/workouts.csv"), fetchText("data/timeseries.csv")])
-        .then(function (t) { data = build(RS.parseCsv(t[0]), RS.parseCsv(t[1]), RS.parseTimeseries(t[2])); return data; })
+        .then(function (t) { data = build(RS.parseCsv(t[0]), RS.parseCsv(t[1]), parseTrace(t[2])); return data; })
         .catch(function (err) { dataPromise = null; throw err; });
     }
     return dataPromise;
@@ -572,22 +587,23 @@
   }
 
   // ---------- 4.2.1 Activity analysis ----------
-  // Heart-rate trace split into time halves: time-weighted mean HR and speed per half, plus extremes.
+  // Speed trace split at half the distance: pace of the first and the second half (no heart rate needed).
   function traceStats(series) {
-    var end = series[series.length - 1][0], half = end / 2, acc = [{ t: 0, hr: 0, sp: 0 }, { t: 0, hr: 0, sp: 0 }], maxSp = 0;
-    for (var i = 0; i < series.length - 1; i++) {
-      var dt = series[i + 1][0] - series[i][0];
-      if (!(dt > 0)) continue;
-      var h = series[i][0] < half ? 0 : 1;
-      acc[h].t += dt; acc[h].hr += series[i][1] * dt; acc[h].sp += series[i][2] * dt;
-      if (series[i][2] > maxSp) maxSp = series[i][2];
+    var dist = [0], maxSp = 0;
+    for (var i = 1; i < series.length; i++) {
+      var dt = series[i][0] - series[i - 1][0];
+      dist.push(dist[i - 1] + (dt > 0 ? series[i - 1][2] * dt / 60 : 0)); // km
+      if (series[i - 1][2] > maxSp) maxSp = series[i - 1][2];
     }
-    var halves = acc.map(function (a) {
-      if (!(a.t > 0)) return null;
-      var hr = a.hr / a.t, sp = a.sp / a.t;
-      return { hr: hr, speed: sp, pace: sp > 0 ? 60 / sp : null, bpk: sp > 0 ? hr * 60 / sp : null };
-    });
-    return { halves: halves, maxSpeed: maxSp, minutes: end };
+    var total = dist[dist.length - 1], tEnd = series[series.length - 1][0], tHalf = null;
+    for (var j = 1; j < dist.length && tHalf === null; j++) {
+      if (dist[j] >= total / 2) {
+        var f = dist[j] > dist[j - 1] ? (total / 2 - dist[j - 1]) / (dist[j] - dist[j - 1]) : 0;
+        tHalf = series[j - 1][0] + f * (series[j][0] - series[j - 1][0]);
+      }
+    }
+    var halves = total > 0.2 && tHalf !== null ? [{ pace: (tHalf - series[0][0]) / (total / 2) }, { pace: (tEnd - tHalf) / (total / 2) }] : [null, null];
+    return { halves: halves, maxSpeed: maxSp, minutes: tEnd };
   }
 
   function metricCard(title, body) { var c = el("section", "card pro-metric"); c.appendChild(el("h3", "pro-metric__title", title)); append(c, body); return c; }
@@ -610,7 +626,7 @@
         pageHead("Activity not found", "This workout is not one of your athletes' runs.", { label: "Activities", href: "#activities" })]);
       return;
     }
-    var a = d.byUid[r.uid], series = d.ts[r.id] || null, st = series && series.length > 2 ? traceStats(series) : null;
+    var a = d.byUid[r.uid], series = d.ts[r.id] && d.ts[r.id].length > 2 ? d.ts[r.id] : null, st = series ? traceStats(series) : null;
     append(box, [crumbs([{ label: "Professional", href: "#dashboard" }, { label: "Activities", href: "#activities" },
       { label: runnerName(r.uid), href: "#activities/" + r.uid }, { label: "Activity details" }]),
       pageHead("Activity analysis", fmtDay(r.day) + " · " + runnerName(r.uid) + " · Workout " + r.id, { label: "Athlete activities", href: "#activities/" + r.uid })]);
@@ -642,7 +658,6 @@
     var medBpk = median(others.map(function (x) { return x.hr * x.pace; }));
     var base = hrBaseline(others), expected = base && r.speed ? base.at(r.speed) : null;
     var resp = expected !== null && r.hr !== null ? r.hr - expected : null;
-    var drift = st && st.halves[0] && st.halves[1] && st.halves[0].bpk && st.halves[1].bpk ? (st.halves[1].bpk / st.halves[0].bpk - 1) * 100 : null;
     var obs = [];
 
     var grid = el("div", "pro-metrics");
@@ -655,15 +670,6 @@
     if (medBpk && bpk > medBpk * 1.05) obs.push(["warn", "Higher cardiovascular cost than usual", "This run cost " + fmt0(bpk) + " beats/km, " + signed((bpk / medBpk - 1) * 100, 1) + "% above this athlete's median. Heat, hills or fatigue can all play a part."]);
     if (medBpk && bpk < medBpk * 0.95) obs.push(["good", "Lower cardiovascular cost than usual", "This run cost " + fmt0(bpk) + " beats/km, " + signed((bpk / medBpk - 1) * 100, 1) + "% versus this athlete's median."]);
 
-    grid.appendChild(metricCard("Within-session drift", drift === null ? [el("p", "pro-empty", "Needs a heart-rate trace; this run only has summary values.")] : [
-      bigValue(signed(drift, 1), "%"),
-      halfBar("First half", fmt0(st.halves[0].bpk) + " beats/km", st.halves[0].bpk / Math.max(st.halves[0].bpk, st.halves[1].bpk), "pro-fill--continuous"),
-      halfBar("Second half", fmt0(st.halves[1].bpk) + " beats/km", st.halves[1].bpk / Math.max(st.halves[0].bpk, st.halves[1].bpk), "pro-fill--continuous"),
-      el("p", "pro-metric__note", "Change in beats per km from the first to the second half. Influenced by pace and terrain.")
-    ]));
-    if (drift !== null && Math.abs(drift) >= 3) obs.push([drift > 0 ? "warn" : "good", drift > 0 ? "Higher cost in the second half" : "Lower cost in the second half",
-      "Beats per km changed " + signed(drift, 1) + "% between the halves. Consider changes in terrain and pace before interpreting it."]);
-
     grid.appendChild(metricCard("Heart rate response", resp === null ? [el("p", "pro-empty", "Needs at least 5 other runs with heart rate to build this athlete's baseline.")] : [
       bigValue(signed(resp), "bpm", Math.abs(resp) >= HR_FLAG_BPM ? (resp > 0 ? "is-warn" : "is-good") : ""),
       kv("Expected HR", fmt0(expected) + " bpm"), kv("Observed HR", fmt0(r.hr) + " bpm"),
@@ -673,7 +679,7 @@
     if (resp !== null && resp <= -HR_FLAG_BPM) obs.push(["good", "Below expected heart rate", "Average HR was " + fmt0(-resp) + " bpm below this athlete's speed-based baseline at this speed."]);
 
     var pacing = st && st.halves[0] && st.halves[1] && st.halves[0].pace && st.halves[1].pace ? st.halves : null;
-    grid.appendChild(metricCard("Pacing strategy", !pacing ? [el("p", "pro-empty", "Needs a heart-rate trace with speed samples.")] : (function () {
+    grid.appendChild(metricCard("Pacing strategy", !pacing ? [el("p", "pro-empty", "Needs a recorded speed trace to split the run into halves; this run only has its average pace.")] : (function () {
       var diff = (pacing[1].pace - pacing[0].pace) * 60, slow = Math.max(pacing[0].pace, pacing[1].pace);
       return [halfBar("First half", fmtPace(pacing[0].pace) + " /km", slow / pacing[0].pace * 0.85, "pro-fill--steady"),
         halfBar("Second half", fmtPace(pacing[1].pace) + " /km", slow / pacing[1].pace * 0.85, "pro-fill--steady"),
@@ -740,9 +746,26 @@
     onResize = draw;
   }
 
-  // Three stacked line charts (pace, heart rate, altitude) sharing one cursor; a range slider moves it by keyboard.
+  // Three stacked area charts (pace, heart rate, elevation) sharing one cursor, as in Figma 4.2.1.
+  // The trace is averaged into time bins so the lines read like the design instead of raw sensor noise.
+  var gradSeq = 0;
+  function binSeries(series, nBins) {
+    var t0 = series[0][0], t1 = series[series.length - 1][0] || 1, size = (t1 - t0) / nBins, bins = [];
+    for (var b = 0; b < nBins; b++) bins.push({ n: 0, t: 0, hn: 0, hr: 0, sp: 0, al: 0 });
+    series.forEach(function (s) {
+      var b = bins[Math.min(nBins - 1, Math.floor((s[0] - t0) / (size || 1)))];
+      b.n++; b.t += s[0]; b.sp += s[2]; b.al += s[3];
+      if (s[1] !== null) { b.hn++; b.hr += s[1]; }
+    });
+    return bins.filter(function (b) { return b.n; }).map(function (b) {
+      var sp = b.sp / b.n;
+      return { t: b.t / b.n, hr: b.hn ? b.hr / b.hn : null, speed: sp, pace: sp >= 3 ? 60 / sp : null, alt: b.al / b.n }; // below 3 km/h = standing
+    });
+  }
+
   function dynamics(series, r, width) {
-    var W = Math.max(300, width), padL = 40, padR = 8, n = series.length, t0 = series[0][0], t1 = series[n - 1][0] || 1;
+    var pts = binSeries(series, Math.min(48, Math.max(12, Math.round(width / 22)))), n = pts.length;
+    var W = Math.max(300, width), padL = 44, padR = 4, t0 = pts[0].t, t1 = pts[n - 1].t || 1;
     var x = function (t) { return padL + (W - padL - padR) * (t - t0) / (t1 - t0 || 1); };
     var wrap = el("div", "pro-dyn");
     var read = el("div", "pro-readouts");
@@ -750,12 +773,13 @@
     append(read, [rp, rh, ra]);
     wrap.appendChild(read);
 
-    var pace = series.map(function (s) { return s[2] >= 3 ? 60 / s[2] : null; }); // below 3 km/h counts as standing still
-    var cursors = [];
-    function chart(title, unit, vals, invert, cls, note) {
-      var H = 120, padT = 8, padB = 8, ok = vals.filter(function (v) { return v !== null; }).sort(function (p, q) { return p - q; });
-      var lo = ok[Math.floor(ok.length * 0.02)], hi = ok[Math.min(ok.length - 1, Math.floor(ok.length * 0.98))];
-      var tk = niceTicks(lo, hi, 3);
+    var cursors = [], dots = [];
+    function chart(title, unit, key, invert, cls, avg, note) {
+      var H = 118, padT = 6, padB = 6, vals = pts.map(function (p) { return p[key]; });
+      // Axis from the middle 90 % of the values, so one stop or GPS glitch does not flatten the line; outliers sit on the edge.
+      var ok = vals.filter(function (v) { return v !== null; }).sort(function (p, q) { return p - q; });
+      var lo = ok[Math.floor(ok.length * 0.05)], hi = ok[Math.max(0, Math.ceil(ok.length * 0.95) - 1)], pad = (hi - lo) * 0.15 || 1;
+      var tk = niceTicks(lo - pad, hi + pad, 3);
       var y = function (v) { var f = (Math.min(Math.max(v, tk.lo), tk.hi) - tk.lo) / (tk.hi - tk.lo || 1); return padT + (H - padT - padB) * (invert ? f : 1 - f); };
       var box = el("div", "pro-dyn__chart");
       var head = el("div", "pro-dyn__head");
@@ -763,67 +787,73 @@
       append(head, [tl, el("span", "", note)]);
       box.appendChild(head);
       var s = svg("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": title + " over the session" });
+      var gid = "pro-grad-" + (++gradSeq), defs = svg("defs"), lg = svg("linearGradient", { id: gid, x1: 0, x2: 0, y1: 0, y2: 1 });
+      lg.appendChild(svg("stop", { offset: "0%" }, "pro-stop-top " + cls));
+      lg.appendChild(svg("stop", { offset: "100%" }, "pro-stop-bottom " + cls));
+      defs.appendChild(lg); s.appendChild(defs);
       tk.ticks.forEach(function (v) {
         s.appendChild(svg("line", { x1: padL, x2: W - padR, y1: y(v), y2: y(v) }, "grid"));
-        s.appendChild(svgText(padL - 6, y(v) + 3.5, unit === "min/km" ? fmtPace(v) : String(v), "end"));
+        s.appendChild(svgText(padL - 10, y(v) + 3.5, unit === "min/km" ? fmtPace(v) : String(v), "end"));
       });
-      var d = "", area = "", started = false, first = null, last = null;
-      vals.forEach(function (v, i) {
-        if (v === null) { started = false; return; }
-        var px = x(series[i][0]).toFixed(1), py = y(v).toFixed(1);
-        d += (started ? "L" : "M") + px + "," + py;
-        if (first === null) first = px;
-        last = px; started = true;
+      // Line + area per run of consecutive values (pace has gaps while standing).
+      var segs = [], cur = [];
+      vals.forEach(function (v, i) { if (v === null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x(pts[i].t), y(v)]); });
+      if (cur.length) segs.push(cur);
+      var baseY = invert ? padT + (H - padT - padB) : H - padB;
+      segs.forEach(function (sg) {
+        var line = sg.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); }).join("");
+        s.appendChild(svg("path", { d: line + "L" + sg[sg.length - 1][0].toFixed(1) + "," + baseY + "L" + sg[0][0].toFixed(1) + "," + baseY + "Z", fill: "url(#" + gid + ")" }, "pro-area"));
+        s.appendChild(svg("path", { d: line }, "pro-line " + cls));
       });
-      if (!invert && first !== null) {
-        var base = (H - padB).toFixed(1), pts = [];
-        vals.forEach(function (v, i) { if (v !== null) pts.push(x(series[i][0]).toFixed(1) + "," + y(v).toFixed(1)); });
-        area = "M" + first + "," + base + "L" + pts.join("L") + "L" + last + "," + base + "Z";
-        s.appendChild(svg("path", { d: area }, "pro-area " + cls));
-      }
-      s.appendChild(svg("path", { d: d }, "pro-line " + cls));
-      var cur = svg("line", { x1: 0, x2: 0, y1: padT, y2: H - padB }, "pro-cursor");
-      s.appendChild(cur);
-      cursors.push(cur);
+      if (avg !== null && avg >= tk.lo && avg <= tk.hi) s.appendChild(svg("line", { x1: padL, x2: W - padR, y1: y(avg), y2: y(avg) }, "pro-avg " + cls));
+      var cl = svg("line", { x1: 0, x2: 0, y1: padT, y2: H - padB }, "pro-cursor");
+      var dot = svg("circle", { r: 3.5, cx: 0, cy: 0 }, "pro-dot " + cls);
+      append(s, [cl, dot]);
+      cursors.push(cl); dots.push({ el: dot, vals: vals, y: y });
       box.appendChild(s);
       wrap.appendChild(box);
       return s;
     }
     var charts = [
-      chart("Pace", "min/km", pace, true, "pro-line--pace", r.pace ? fmtPace(r.pace) + " /km average" : ""),
-      chart("Heart rate", "bpm", series.map(function (s) { return s[1]; }), false, "pro-line--hr", r.hr !== null ? fmt0(r.hr) + " bpm average" : ""),
-      chart("Altitude", "m", series.map(function (s) { return s[3]; }), false, "pro-line--alt", r.ascent !== null ? fmt0(r.ascent) + " m ascent" : "")
+      chart("Pace", "min/km", "pace", true, "pro-line--pace", r.pace, r.pace ? fmtPace(r.pace) + " /km" : ""),
+      chart("Heart rate", "bpm", "hr", false, "pro-line--hr", r.hr, r.hr !== null ? fmt0(r.hr) + " bpm" : ""),
+      chart("Elevation", "m", "alt", false, "pro-line--alt", null, r.ascent !== null ? fmt0(r.ascent) + " m ascent" : "")
     ];
 
     var scrub = el("div", "pro-scrub");
     var clock = el("b", "", "0:00");
     var range = el("input");
-    range.type = "range"; range.min = 0; range.max = n - 1; range.step = 1; range.value = Math.floor(n / 2);
+    range.type = "range"; range.min = 0; range.max = n - 1; range.step = 1;
     range.setAttribute("aria-label", "Move through the session");
     append(scrub, [clock, range, el("span", "", "Explore session")]);
     wrap.appendChild(scrub);
-    wrap.appendChild(el("p", "pro-metric__note", "Recorded trace from the dataset (" + n + " samples). Pace is hidden while speed is below 3 km/h."));
+    wrap.appendChild(el("p", "pro-metric__note", "Recorded trace from the dataset (" + series.length + " samples, averaged into " + n +
+      " time steps). The flat line marks the run average; pace is left out while speed is below 3 km/h."));
 
     function setIndex(i) {
       i = Math.max(0, Math.min(n - 1, i));
-      var s = series[i], px = x(s[0]);
+      var p = pts[i], px = x(p.t);
       cursors.forEach(function (c) { c.setAttribute("x1", px); c.setAttribute("x2", px); });
-      clock.textContent = fmtClock(s[0]);
+      dots.forEach(function (d) {
+        var v = d.vals[i];
+        d.el.style.display = v === null ? "none" : "";
+        if (v !== null) { d.el.setAttribute("cx", px); d.el.setAttribute("cy", d.y(v)); }
+      });
+      clock.textContent = fmtClock(p.t);
       range.value = i;
-      rp.innerHTML = ""; rh.innerHTML = ""; ra.innerHTML = "";
-      append(rp, [el("span", "", "Pace at " + fmtClock(s[0])), el("b", "", pace[i] ? fmtPace(pace[i]) + " /km" : "standing")]);
-      append(rh, [el("span", "", "Heart rate"), el("b", "", fmt0(s[1]) + " bpm")]);
-      append(ra, [el("span", "", "Altitude"), el("b", "", fmt0(s[3]) + " m")]);
+      rp.textContent = ""; rh.textContent = ""; ra.textContent = "";
+      append(rp, [el("span", "", "Pace at " + fmtClock(p.t)), el("b", "", p.pace ? fmtPace(p.pace) + " /km" : "standing")]);
+      append(rh, [el("span", "", "Heart rate"), el("b", "", p.hr === null ? "—" : fmt0(p.hr) + " bpm")]);
+      append(ra, [el("span", "", "Altitude"), el("b", "", fmt0(p.alt) + " m")]);
     }
-    function nearest(clientX, svgEl) {
-      var rect = svgEl.getBoundingClientRect(), px = (clientX - rect.left) * (W / rect.width), t = t0 + (px - padL) / (W - padL - padR) * (t1 - t0);
-      var lo = 0, hi = n - 1;
-      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (series[mid][0] < t) lo = mid; else hi = mid; }
-      return Math.abs(series[lo][0] - t) <= Math.abs(series[hi][0] - t) ? lo : hi;
+    function nearest(clientX, svgNode) {
+      var rect = svgNode.getBoundingClientRect(), px = (clientX - rect.left) * (W / rect.width), best = 0;
+      pts.forEach(function (p, i) { if (Math.abs(x(p.t) - px) < Math.abs(x(pts[best].t) - px)) best = i; });
+      return best;
     }
     charts.forEach(function (s) { s.addEventListener("pointermove", function (e) { setIndex(nearest(e.clientX, s)); }); });
     range.addEventListener("input", function () { setIndex(+range.value); });
-    setIndex(Math.floor(n / 2));
+    setIndex(Math.floor(n * 0.6));
     return wrap;
   }
 
