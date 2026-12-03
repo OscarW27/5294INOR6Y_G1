@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings — Tempo</title>
 <link rel="stylesheet" href="css/tokens.css?v=20261130">
-<link rel="stylesheet" href="css/components.css?v=20261203j">
+<link rel="stylesheet" href="css/components.css?v=20261203r">
 <script src="sidebar.js?v=20261203"></script>
 </head>
 <body>
@@ -36,29 +36,31 @@
 
 <div class="shell-main">
 
-<main class="content-page">
+<main class="page">
 
-  <h1>Settings</h1>
+  <div class="page-head">
+    <div><h1>Settings<span class="dot">.</span></h1></div>
+  </div>
 
-  <section>
-    <h2>Profile</h2>
-    <p>To be filled in.</p>
+  <section class="card">
+    <h2 class="card__title">Profile</h2>
+    <p class="card__text">To be filled in.</p>
     <label class="field-label" for="settings-name">Display name</label>
     <input class="text-input" id="settings-name" type="text" placeholder="Your name">
   </section>
 
-  <section>
-    <h2>Preferences</h2>
-    <p>To be filled in.</p>
+  <section class="card">
+    <h2 class="card__title">Preferences</h2>
+    <p class="card__text">To be filled in.</p>
     <div class="persona-tabs" role="group" aria-label="Default view">
       <button type="button" aria-pressed="true">Basic</button>
       <button type="button" aria-pressed="false">Advanced</button>
     </div>
   </section>
 
-  <section>
-    <h2>Privacy</h2>
-    <p>To be filled in.</p>
+  <section class="card">
+    <h2 class="card__title">Privacy</h2>
+    <p class="card__text">To be filled in.</p>
     <button type="button" class="btn btn--primary">Save changes</button>
     <button type="button" class="btn btn--ghost">Reset</button>
   </section>
@@ -69,9 +71,6 @@
 </div>
 </div>
 
-<nav class="corner-links" aria-label="Info">
-  <a href="privacy.html">Privacy</a>
-  <a href="technical.html">Technical</a>
-</nav>
+<a class="tech-label" href="technical.html">Technical</a>
 </body>
 </html>

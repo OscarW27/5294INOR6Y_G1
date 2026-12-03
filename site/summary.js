@@ -146,6 +146,7 @@
       var t = rowToTriples(rows[i]);
       if (!t) continue;
       var info = runInfo(t);
+      info.row = rows[i]; // triples are rebuilt on demand when a run is opened
       info.hay = ("runner " + info.athlete + " athlete " + info.athlete + " #" + info.id + " " +
         info.label + " " + info.cls + " " + formatRun(info)).toLowerCase();
       out.push(info);
@@ -399,6 +400,20 @@
   }
 
   // ---- KPI 1: weekly consistency and persistence ----
+  // Kilometres per ISO week for the last n weeks up to the runner's last run (weeks without runs are 0).
+  function weeklyKm(runs, n) {
+    var byWeek = {}, last = weekIndex(runs[runs.length - 1].day), out = [];
+    runs.forEach(function (r) {
+      var w = weekIndex(r.day), b = byWeek[w] || (byWeek[w] = { sessions: 0, km: 0 });
+      b.sessions++; b.km += r.km;
+    });
+    for (var w = last - n + 1; w <= last; w++) {
+      var b = byWeek[w];
+      out.push({ label: weekLabel(w), sessions: b ? b.sessions : 0, km: b ? b.km : 0 });
+    }
+    return out;
+  }
+
   function consistencyKpi(runs) {
     var byWeek = {};
     runs.forEach(function (r) {
@@ -587,10 +602,10 @@
     };
   }
 
-  // GitHub-style streak calendar data: per-day score = run minutes x km, in the trailing 53 weeks
+  // GitHub-style streak calendar data: per-day score = run minutes x km, in the trailing 26 weeks (about 6 months)
   // up to the runner's last run (the data is historical, so "now" would show an empty calendar).
   // level 1-4 scales with the busiest day (level = ceil(4 * score / max)); 0 = no runs that day.
-  var STREAK_WEEKS = 53;
+  var STREAK_WEEKS = 26;
   function streakCalendar(runs) {
     var byDay = {}, max = 0;
     runs.forEach(function (r) {
@@ -824,7 +839,7 @@
     userRuns: userRuns, parseTimeseries: parseTimeseries, refHrMax: refHrMax,
     zonesFromSeries: zonesFromSeries, zonesFromSummary: zonesFromSummary, runMetrics: runMetrics,
     sessionTriples: sessionTriples, metricTriples: metricTriples, buildKpiContext: buildKpiContext,
-    consistencyKpi: consistencyKpi, tidKpi: tidKpi, weeklyZonesKpi: weeklyZonesKpi,
+    consistencyKpi: consistencyKpi, weeklyKm: weeklyKm, tidKpi: tidKpi, weeklyZonesKpi: weeklyZonesKpi,
     strainScatter: strainScatter,
     couplingKpi: couplingKpi, periodizedKpi: periodizedKpi, strainKpi: strainKpi,
     buildExpertRunLine: buildExpertRunLine, kpiCards: cardsWithReasons,

@@ -161,7 +161,7 @@ check("KPI1 weekly consistency: sessions/minutes/streaks", () => {
   near(c.weeks[7].km, 9.75, 1e-9);
 });
 
-check("Streak calendar: per-day minutes x km, levels 1-4 against the busiest day, trailing 53 weeks to the last run", () => {
+check("Streak calendar: per-day minutes x km, levels 1-4 against the busiest day, trailing 26 weeks to the last run", () => {
   const cal = RS.streakCalendar(ctx.runs);
   const dayOf = d => Math.floor(Date.parse(d + "T00:00:00Z") / 864e5);
   assert.strictEqual(Object.keys(cal.byDay).length, N); // all 22 runs fall on distinct days
@@ -170,10 +170,10 @@ check("Streak calendar: per-day minutes x km, levels 1-4 against the busiest day
   near(big.score, 223.1 * 30.57, 1e-9); near(cal.max, big.score, 1e-12); assert.strictEqual(big.level, 4);
   const small = cal.byDay[dayOf("2013-07-11")]; // 29 min x 6.49 km, the lightest day
   near(small.score, 29 * 6.49, 1e-9); assert.strictEqual(small.level, 1);
-  assert.strictEqual(cal.weeks, 53);
+  assert.strictEqual(cal.weeks, 26);
   assert.strictEqual(cal.lastWeek, Math.floor((dayOf("2015-11-24") + 3) / 7));
-  assert.strictEqual(cal.firstWeek, cal.lastWeek - 52);
-  assert.strictEqual((cal.lastWeek * 7 + 3) - (cal.firstWeek * 7 - 3) + 1, 53 * 7); // window = 53 whole Mon-Sun weeks
+  assert.strictEqual(cal.firstWeek, cal.lastWeek - 25);
+  assert.strictEqual((cal.lastWeek * 7 + 3) - (cal.firstWeek * 7 - 3) + 1, 26 * 7); // window = 26 whole Mon-Sun weeks
 });
 
 check("fmtPace formats minutes per kilometre as m:ss", () => {
@@ -448,11 +448,11 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
     assert.ok(/real start dates/.test(env.dom.byId["kpi-meta"].textContent));
   });
 
-  check("streak calendar card: visible, 53 columns x 7 day cells with level classes and tooltips", () => {
+  check("streak calendar card: visible, 26 columns x 7 day cells with level classes and tooltips", () => {
     const card = env.dom.byId["streak-card"];
     assert.strictEqual(card.hidden, false);
     const grid = findAll(card, e => (e.className || "").split(" ").indexOf("streak-grid") >= 0)[0];
-    assert.strictEqual(grid.children.length, 53 * 7);
+    assert.strictEqual(grid.children.length, 26 * 7);
     assert.ok(grid.children.every(c => /^streak-cell streak-[0-4]$/.test(c.className)));
     assert.ok(grid.children.some(c => /streak-[1-4]$/.test(c.className)), "days with runs are shaded (level math itself is checked in part A)");
     assert.ok(grid.children.every(c => c.getAttribute("aria-label").length > 0));

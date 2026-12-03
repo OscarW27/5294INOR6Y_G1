@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
 <link rel="stylesheet" href="css/tokens.css?v=20261130b">
-<link rel="stylesheet" href="css/components.css?v=20261203o">
+<link rel="stylesheet" href="css/components.css?v=20261203x">
 <script src="sidebar.js?v=20261130b"></script>
 <script id="auth-gate">
 // No sidebar until a workspace is picked; set before the first paint so the welcome screen never flashes it.
@@ -114,7 +114,10 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
     <div class="ov-row ov-row--split">
       <section id="mix-card" class="card card--signature" hidden></section>
     </div>
-    <section id="streak-card" class="card" hidden></section>
+    <div class="ov-row ov-row--even">
+      <section id="streak-card" class="card" hidden></section>
+      <section id="weekly-km-card" class="card" hidden></section>
+    </div>
     <div id="kpi-cards" class="kpi-cards"></div>
   </section>
 
@@ -123,25 +126,35 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
       <div class="card__head">
         <div>
           <h2 class="card__title">Activity history</h2>
-          <p class="card__sub">Recent sessions of one runner. Distances and times are recorded values; the dates are demo timestamps.</p>
+          <p class="card__sub">Your most recent runs. Select a run to see its details.</p>
         </div>
-        <button type="button" id="run-search-open" class="btn">Search all runs</button>
       </div>
+      <div class="run-filters" role="group" aria-label="Filter runs">
+        <label>Run focus
+          <select id="rf-focus" class="text-input">
+            <option value="">All</option><option value="Continuous">Continuous</option><option value="StopAndGo">Stop-and-go</option>
+          </select>
+        </label>
+        <label>Distance
+          <select id="rf-distance" class="text-input">
+            <option value="">Any</option><option value="0-5">Under 5 km</option><option value="5-10">5 – 10 km</option><option value="10-999">Over 10 km</option>
+          </select>
+        </label>
+        <label>Duration
+          <select id="rf-duration" class="text-input">
+            <option value="">Any</option><option value="0-30">Under 30 min</option><option value="30-60">30 – 60 min</option><option value="60-9999">Over 60 min</option>
+          </select>
+        </label>
+        <label>Sort by
+          <select id="rf-sort" class="text-input">
+            <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+            <option value="distance">Longest distance</option><option value="duration">Longest duration</option>
+          </select>
+        </label>
+        <button type="button" id="rf-reset" class="btn btn--ghost" hidden>Clear filters</button>
+      </div>
+      <p id="run-count" class="activity-count" aria-live="polite"></p>
       <ul id="run-history-list" class="run-list" aria-live="polite"><li class="run-list__msg">Loading runs…</li></ul>
-    </div>
-    <div id="run-search" hidden>
-      <div class="card__head">
-        <div>
-          <h2 class="card__title">Search runs</h2>
-          <p class="card__sub">Search every recorded run by runner ID, run focus or value.</p>
-        </div>
-        <button type="button" id="run-search-close" class="btn">Close</button>
-      </div>
-      <div class="activity-tools">
-        <input type="search" id="run-search-input" class="text-input" placeholder="Runner id, run focus (continuous/stop-and-go) or value (e.g. 45 min, 8.2 km)" aria-label="Search runs">
-      </div>
-      <p id="run-search-count" class="activity-count"></p>
-      <ul id="run-search-list" class="run-list"></ul>
     </div>
   </section>
 
@@ -151,6 +164,14 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
       <button type="button" id="why-close" class="btn" aria-label="Close">Close</button>
     </div>
     <div id="why-body"></div>
+  </dialog>
+
+  <dialog id="run-dialog" class="why-dialog run-dialog" aria-labelledby="run-dialog-title">
+    <div class="why-head">
+      <h3 id="run-dialog-title">Run details</h3>
+      <button type="button" id="run-dialog-close" class="btn" aria-label="Close">Close</button>
+    </div>
+    <div id="run-dialog-body"></div>
   </dialog>
 
 </div>
@@ -232,8 +253,7 @@ function showSection(name) {
   document.getElementById("kpi-panel").hidden = !(runner && name === "dashboard");
   document.getElementById("run-history").hidden = !(runner && name === "history");
   document.getElementById("pro-empty").hidden = runner;
-  if (name !== "history") closeSearch();
-  updateHeader();
+    updateHeader();
   // Keep the address in step so refresh / back return to the same section.
   if (typeof history !== "undefined" && history.replaceState && typeof location !== "undefined") {
     var want = name === "history" ? "#history" : "";
@@ -270,7 +290,6 @@ function showApp(session) {
   document.getElementById("runner-mode-btn").hidden = !isRunner(session);
   if (isRunner(session)) setRunnerModeButtons(getRunnerMode(session));
   document.querySelectorAll("#main-nav a[data-runner-only]").forEach(function (a) { a.hidden = !isRunner(session); });
-  closeSearch();
   showSection(sectionFromHash());
   if (isRunner(session)) {
     showLastRun(session); // also builds/shows the run history (once per page load)
@@ -305,7 +324,6 @@ document.getElementById("logout-link").addEventListener("click", function (e) {
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(RUNNER_MODE_KEY); // forget the logged-out user's settings
   showLogin();
-  closeSearch();
   document.getElementById("run-history").hidden = true;
   document.getElementById("kpi-panel").hidden = true;
   document.getElementById("random-run-summary").hidden = true;
@@ -840,6 +858,7 @@ function renderKpis(session) {
     drawMixCard(ctx);
     drawProfileCard(ctx.athlete, token);
     drawStreakCard(ctx);
+    drawWeeklyKmCard(ctx);
     drawKpiCards(RunSummary.kpiCards(ctx, mode));
   }).catch(function (err) {
     if (token !== kpiToken) return;
@@ -878,11 +897,38 @@ function fmtHours(min) {
 }
 
 function clearOverviewCards() {
-  ["last-run-compare", "mix-card", "profile-card", "streak-card"].forEach(function (id) {
+  ["last-run-compare", "mix-card", "profile-card", "streak-card", "weekly-km-card"].forEach(function (id) {
     var box = document.getElementById(id);
     box.textContent = "";
     box.hidden = true;
   });
+}
+
+// Weekly kilometres: one column per week (weeks run along the bottom) for the last 13 weeks (3 months) up to the last run.
+function drawWeeklyKmCard(ctx) {
+  var box = document.getElementById("weekly-km-card");
+  box.textContent = "";
+  var weeks = RunSummary.weeklyKm(ctx.runs, 13), max = 0;
+  weeks.forEach(function (w) { if (w.km > max) max = w.km; });
+  cardHead(box, "Weekly kilometres", "Past 3 months, up to your last run");
+  var r1 = function (x) { return Math.round(x * 10) / 10; };
+  var chart = el("div", "km-cols");
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", "Kilometres per week: " + weeks.map(function (w) { return w.label.slice(5) + " " + r1(w.km) + " km"; }).join(", "));
+  weeks.forEach(function (w) {
+    var col = el("div", "km-col");
+    col.title = w.label + ": " + r1(w.km) + " km" + (w.sessions ? " in " + w.sessions + (w.sessions === 1 ? " run" : " runs") : " (no runs)");
+    col.appendChild(el("span", "km-val", w.sessions ? String(r1(w.km)) : "–"));
+    var track = el("div", "km-track"), fill = el("div", "km-fill");
+    fill.style.height = (max > 0 ? Math.max(w.km / max * 100, w.km > 0 ? 3 : 0) : 0) + "%";
+    track.appendChild(fill);
+    col.appendChild(track);
+    col.appendChild(el("span", "km-week", w.label.slice(5)));
+    chart.appendChild(col);
+  });
+  box.appendChild(chart);
+  box.appendChild(el("p", "card__sub km-unit", "Kilometres per week"));
+  box.hidden = false;
 }
 
 // Hover / keyboard-focus tooltip for one calendar day, positioned inside the (relative) card.
@@ -911,9 +957,7 @@ function drawStreakCard(ctx) {
   var box = document.getElementById("streak-card");
   box.textContent = "";
   var cal = RunSummary.streakCalendar(ctx.runs);
-  cardHead(box, "Run calendar",
-    RunSummary.fmtDay(cal.firstWeek * 7 - 3) + " – " + RunSummary.fmtDay(ctx.runs[ctx.runs.length - 1].day) +
-    " · darker green = more run time × distance that day", cal.weeks + " weeks");
+  cardHead(box, "Run calendar", null, "Past 6 months");
   var tip = el("div", "chart-tip");
   tip.hidden = true;
   box.appendChild(tip);
@@ -961,6 +1005,7 @@ function drawLastRunFacts(triples) {
   var km = get("distanceKm"), min = get("durationMinutes"), hr = get("hrMean"), up = get("altitudeGain");
   if (km !== undefined) stats.appendChild(statEl("Distance", (Math.round(km * 10) / 10).toFixed(1), "km"));
   if (min !== undefined) stats.appendChild(statEl("Duration", String(Math.round(min)), "min"));
+  if (km > 0 && min > 0) stats.appendChild(statEl("Pace", RunSummary.fmtPace(min / km), "/km"));
   if (hr !== undefined) stats.appendChild(statEl("Avg. HR", String(Math.round(hr)), "bpm"));
   if (up !== undefined) stats.appendChild(statEl("Ascent", String(Math.round(up)), "m"));
   lastRunFacts = { km: km, minutes: min, hrMean: hr, ascent: up };
@@ -1014,6 +1059,12 @@ function drawWeekCard() {
   }
   row("Distance", run.km, "km", avg.km, f1, "over", "under");
   row("Duration", run.minutes, "min", avg.minutes, f0, "over", "under");
+  if (run.km > 0 && run.minutes > 0 && sum.km > 0) {
+    var rp = run.minutes / run.km, ap = sum.minutes / sum.km, dsec = Math.round((rp - ap) * 60);
+    box.appendChild(cmpRow("Pace", RunSummary.fmtPace(rp) + " /km",
+      Math.abs(dsec) < 1 ? "right on your average pace" : Math.abs(dsec) + " s/km " + (dsec < 0 ? "faster" : "slower") + " than your average pace",
+      Math.min(ap / rp, rp / ap), "avg " + RunSummary.fmtPace(ap) + " /km")); // bar = how close to the average pace
+  }
   row("Avg. HR", run.hrMean, "bpm", avg.hr, f0, "above", "below");
   row("Ascent", run.ascent, "m", avg.ascent, f0, "over", "under");
   box.hidden = false;
@@ -1086,7 +1137,6 @@ function drawProfileCard(uid, token) {
 var HISTORY_SIZE = 10;
 var WEEK_MS = 7 * 24 * 3600 * 1000;
 var historyRuns = null;   // generated once per page load, newest first
-var runIndex = null;      // triples-mapped index of the full CSV, built lazily
 
 function pad2(n) { return n < 10 ? "0" + n : "" + n; }
 function fmtWhen(d) {
@@ -1098,7 +1148,7 @@ function fmtWhen(d) {
 function renderRunItems(ul, runs, withTime) {
   ul.textContent = "";
   var head = el("li", "run-list__head");
-  [ "Run focus", withTime ? "Date" : "Runner", "Distance", "Duration", "Workout" ].forEach(function (h) { head.appendChild(el("span", "", h)); });
+  [ "Run focus", withTime ? "Date" : "Runner", "Distance", "Duration", "" ].forEach(function (h) { head.appendChild(el("span", "", h)); });
   ul.appendChild(head);
   runs.forEach(function (r) {
     var li = document.createElement("li");
@@ -1106,23 +1156,90 @@ function renderRunItems(ul, runs, withTime) {
     li.appendChild(el("span", "when", withTime ? fmtWhen(r.when) : "Runner " + r.athlete));
     li.appendChild(el("span", "", r.km === null ? "? km" : r.km.toFixed(1) + " km"));
     li.appendChild(el("span", "", r.minutes === null ? "? min" : r.minutes + " min"));
-    li.appendChild(el("span", "", "#" + r.id));
-    li.setAttribute("aria-label", RunSummary.formatRun(r) + (withTime ? ", " + fmtWhen(r.when) : ", runner " + r.athlete));
+    var go = el("img", "run-go");
+    go.src = "img/arrow-right.svg"; go.width = 19; go.height = 19; go.alt = "";
+    li.appendChild(go);
+    li.className = "run-item";
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    li.setAttribute("aria-label", "Open run details: " + RunSummary.formatRun(r) + (withTime ? ", " + fmtWhen(r.when) : ", runner " + r.athlete));
+    li.addEventListener("click", function () { openRunDialog(r, withTime); });
+    li.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openRunDialog(r, withTime); }
+    });
     ul.appendChild(li);
   });
 }
+
+// Run details popup: the plain-language summary plus the four recorded figures of one run.
+function openRunDialog(r, withTime) {
+  var dlg = document.getElementById("run-dialog"), body = document.getElementById("run-dialog-body");
+  var triples = r.triples || (r.row ? RunSummary.rowToTriples(r.row) : null);
+  body.textContent = "";
+  document.getElementById("run-dialog-title").textContent = withTime ? "Run on " + fmtWhen(r.when) : "Run by runner " + r.athlete;
+  var chips = el("div", "chips");
+  chips.appendChild(focusChip(r.cls));
+  body.appendChild(chips);
+  if (triples) {
+    var session = getSession();
+    body.appendChild(el("p", "card__text", RunSummary.buildSummary(triples, isRunner(session) ? getRunnerMode(session) : "Beginner")));
+    var get = function (p) { for (var i = 0; i < triples.length; i++) if (triples[i].p === p) return triples[i].o; };
+    var stats = el("div", "stat-row");
+    var km = get("distanceKm"), min = get("durationMinutes"), hr = get("hrMean"), up = get("altitudeGain");
+    if (km !== undefined) stats.appendChild(statEl("Distance", (Math.round(km * 10) / 10).toFixed(1), "km"));
+    if (min !== undefined) stats.appendChild(statEl("Duration", String(Math.round(min)), "min"));
+    if (hr !== undefined) stats.appendChild(statEl("Avg. HR", String(Math.round(hr)), "bpm"));
+    if (up !== undefined) stats.appendChild(statEl("Ascent", String(Math.round(up)), "m"));
+    body.appendChild(stats);
+  }
+  if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+}
+document.getElementById("run-dialog-close").addEventListener("click", function () {
+  var dlg = document.getElementById("run-dialog");
+  if (typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open");
+});
 
 function setListMessage(ul, msg) {
   ul.textContent = "";
   ul.appendChild(el("li", "run-list__msg", msg));
 }
 
+// Filters above the table (run focus, distance, duration, sort) act on the loaded history.
+function applyRunFilters() {
+  var ul = document.getElementById("run-history-list");
+  if (!historyRuns) return;
+  var f = document.getElementById("rf-focus").value, d = document.getElementById("rf-distance").value,
+      u = document.getElementById("rf-duration").value, sort = document.getElementById("rf-sort").value;
+  var inRange = function (v, spec) { var r = spec.split("-"); return v !== null && v >= +r[0] && v < +r[1]; };
+  var list = historyRuns.filter(function (r) {
+    return (!f || r.cls === f) && (!d || inRange(r.km, d)) && (!u || inRange(r.minutes, u));
+  });
+  list.sort(function (a, b) {
+    return sort === "oldest" ? a.when - b.when : sort === "distance" ? (b.km || 0) - (a.km || 0)
+      : sort === "duration" ? (b.minutes || 0) - (a.minutes || 0) : b.when - a.when;
+  });
+  var active = !!(f || d || u);
+  document.getElementById("rf-reset").hidden = !active && sort === "newest";
+  document.getElementById("run-count").textContent = active
+    ? "Showing " + list.length + " of " + historyRuns.length + " runs" : "";
+  if (!list.length) { setListMessage(ul, "No runs match these filters."); return; }
+  renderRunItems(ul, list, true);
+}
+["rf-focus", "rf-distance", "rf-duration", "rf-sort"].forEach(function (id) {
+  document.getElementById(id).addEventListener("change", applyRunFilters);
+});
+document.getElementById("rf-reset").addEventListener("click", function () {
+  ["rf-focus", "rf-distance", "rf-duration"].forEach(function (id) { document.getElementById(id).value = ""; });
+  document.getElementById("rf-sort").value = "newest";
+  applyRunFilters();
+});
+
 // Generated once per page load: ONE random runner's runs, timestamps within the last 7 days.
 // Returns a promise of the runs (newest first); the first one is the "Last run".
 var historyPromise = null;
 function ensureRunHistory() {
   var ul = document.getElementById("run-history-list");
-  if (historyRuns) { renderRunItems(ul, historyRuns, true); return Promise.resolve(historyRuns); }
+  if (historyRuns) { applyRunFilters(); return Promise.resolve(historyRuns); }
   if (historyPromise) return historyPromise;
   setListMessage(ul, "Loading runs…");
   historyPromise = loadWorkouts().then(function (rows) {
@@ -1144,7 +1261,7 @@ function ensureRunHistory() {
     if (!runs.length) throw new Error("no usable runs found");
     runs.sort(function (a, b) { return b.when - a.when; });
     historyRuns = runs;
-    renderRunItems(ul, runs, true);
+    applyRunFilters();
     return runs;
   }).catch(function (err) {
     historyPromise = null;
@@ -1153,57 +1270,6 @@ function ensureRunHistory() {
   });
   return historyPromise;
 }
-
-var searchTimer = null;
-function runSearch() {
-  var q = document.getElementById("run-search-input").value;
-  var list = document.getElementById("run-search-list");
-  var count = document.getElementById("run-search-count");
-  if (!runIndex) return;
-  if (!q.trim()) {
-    list.textContent = "";
-    count.textContent = "Type to search all " + runIndex.length + " runs.";
-    return;
-  }
-  var res = RunSummary.searchIndex(runIndex, q, 50);
-  renderRunItems(list, res.hits, false);
-  count.textContent = res.total + " match" + (res.total === 1 ? "" : "es") +
-    (res.total > res.hits.length ? " (showing first " + res.hits.length + ")" : "");
-}
-
-function openSearch() {
-  document.getElementById("run-history-view").hidden = true;
-  document.getElementById("run-search").hidden = false;
-  document.getElementById("run-search-input").focus();
-  if (runIndex) { runSearch(); return; }
-  document.getElementById("run-search-count").textContent = "Loading runs…";
-  loadWorkouts().then(function (rows) {
-    if (!runIndex) runIndex = RunSummary.buildIndex(rows);
-    runSearch();
-  }).catch(function (err) {
-    document.getElementById("run-search-count").textContent = "Could not load run data: " + err.message;
-  });
-}
-
-function closeSearch() {
-  clearTimeout(searchTimer);
-  document.getElementById("run-search").hidden = true;
-  document.getElementById("run-history-view").hidden = false;
-  document.getElementById("run-search-input").value = "";
-  document.getElementById("run-search-list").textContent = "";
-  document.getElementById("run-search-count").textContent = "";
-}
-
-document.getElementById("run-search-open").addEventListener("click", function () {
-  openSearch();
-});
-document.getElementById("run-search-close").addEventListener("click", function () {
-  closeSearch();
-});
-document.getElementById("run-search-input").addEventListener("input", function () {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(runSearch, 120);
-});
 
 // ---------- navigation ----------
 document.getElementById("main-nav").addEventListener("click", function (e) {
