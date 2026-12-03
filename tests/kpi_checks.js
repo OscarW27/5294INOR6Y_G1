@@ -276,12 +276,10 @@ check("Triples: emitted predicates/individuals all exist in site/ontology.ttl", 
 
 check("Wording: Beginner plain vs Expert compact; same runner, different text", () => {
   const b = RS.kpiCards(ctx, "Beginner"), e = RS.kpiCards(ctx, "Expert");
-  assert.deepStrictEqual(b.map(c => c.id), ["weekly_consistency_and_persistence", "not_available_beginner"]);
+  assert.deepStrictEqual(b, [], "Basic view has no KPI cards");
   assert.deepStrictEqual(e.map(c => c.id), ["training_intensity_distribution", "internal_vs_external_load_coupling",
     "periodized_load_progression", "physiological_strain_and_fatigue_indicators", "not_available_expert"]);
-  assert.ok(b[0].lines[0].startsWith("You ran in 19 of the 208 weeks"));
   assert.ok(/^TID /.test(e[0].lines[0]));
-  assert.ok(!JSON.stringify(b).includes("beats/km") && !JSON.stringify(b).includes("acute"));
 });
 
 check("Run summary: run focus from the run_focus column, no workout type", () => {
@@ -299,13 +297,7 @@ check("Run summary: run focus from the run_focus column, no workout type", () =>
 });
 
 check("Visual data: stats/zones/bars match the KPI values", () => {
-  const b = RS.kpiCards(ctx, "Beginner"), e = RS.kpiCards(ctx, "Expert");
-  assert.deepStrictEqual(b[0].stats.map(s => s.value), ["19/208", "4", "2"]);
-  assert.deepStrictEqual(b[0].bars.items.map(i => i.cls), ["mute", "mute", "mute", "mute", "mute", "mute", "good", "good"]);
-  assert.strictEqual(b[0].bars.items[6].text, "10 km (1 run)");
-  assert.strictEqual(b[0].bars.items[7].text, "9.8 km (1 run)");
-  near(b[0].bars.items[6].value, 10.0, 1e-9);
-  assert.strictEqual(b[0].bars.title, "Kilometres in your last 8 weeks");
+  const e = RS.kpiCards(ctx, "Expert");
   const z = e[0].zones;
   assert.deepStrictEqual(z.map(r => r.label), ["All 10 runs", "Time-series (1 run)", "Summary estimate (9 runs)"]);
   z.forEach(r => near(r.low + r.mod + r.high, 1, 1e-9));
@@ -435,7 +427,7 @@ function clickMode(env, mode) {
 // All elements below a node (document order) with a given tag / class.
 function findAll(node, pred, out) { out = out || []; node.children.forEach(c => { if (pred(c)) out.push(c); findAll(c, pred, out); }); return out; }
 const liTexts = card => findAll(card, e => e.tag === "li").map(li => li.textContent);
-const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi);
+const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].children : []).map(c => c.dataset.kpi); // Basic view draws no cards
 
 (async function partB() {
   // Pin the random history pick to runner UID so the dashboard assertions stay deterministic.
@@ -445,16 +437,14 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
   Math.random = () => (uidIdx + 0.5) / allRows.length;
   let env = bootDashboard({ runtracker_session: JSON.stringify({ role: "Beginner runner" }) });
   await settle();
-  check("dashboard Beginner runner: KPI panel visible, 1 KPI card + 1 placeholder, no timeseries fetch", () => {
+  check("dashboard Beginner runner: KPI panel visible, no KPI cards, no timeseries fetch", () => {
     assert.strictEqual(env.dom.byId["kpi-panel"].hidden, false);
-    assert.deepStrictEqual(cardIds(env), ["weekly_consistency_and_persistence", "not_available_beginner"]);
+    assert.deepStrictEqual(cardIds(env), []);
     assert.ok(!env.fetchLog.some(u => /timeseries/.test(u)));
     const who = env.dom.byId["whoami"].textContent.match(/ID (\d+)/);
     assert.ok(who && env.dom.byId["kpi-meta"].textContent.indexOf("Runner " + who[1] + ":") === 0, "KPI runner == run-history runner");
     assert.strictEqual(who[1], UID, "pinned history runner");
     assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777: 22 runs from 2011-12-10 to 2015-11-24") === 0);
-    assert.strictEqual(liTexts(env.dom.byId["kpi-cards"].children[0])[0],
-      "You ran in 19 of the 208 weeks between 2011-12-10 and 2015-11-24.");
     assert.ok(/real start dates/.test(env.dom.byId["kpi-meta"].textContent));
   });
 
@@ -465,7 +455,7 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
     assert.strictEqual(grid.children.length, 53 * 7);
     assert.ok(grid.children.every(c => /^streak-cell streak-[0-4]$/.test(c.className)));
     assert.ok(grid.children.some(c => /streak-[1-4]$/.test(c.className)), "days with runs are shaded (level math itself is checked in part A)");
-    assert.ok(grid.children.every(c => c.title.length > 0));
+    assert.ok(grid.children.every(c => c.getAttribute("aria-label").length > 0));
   });
 
   clickMode(env, "Expert");
@@ -526,7 +516,7 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
   clickMode(env, "Beginner");
   await settle();
   check("toggle back to Beginner restores beginner cards", () => {
-    assert.strictEqual(cardIds(env)[0], "weekly_consistency_and_persistence");
+    assert.deepStrictEqual(cardIds(env), []);
   });
 
   const navTo = section => {

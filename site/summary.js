@@ -641,35 +641,7 @@
     var runs = ctx.runs, ms = ctx.metrics, cards = [], lines;
 
     if (mode !== "Expert") {
-      // Beginner: plain words, explain terms.
-      var c = consistencyKpi(runs);
-      lines = [
-        "You ran in " + c.activeWeeks + " of the " + c.spanWeeks + " weeks between " + c.firstDate + " and " + c.lastDate + ".",
-        "Your longest streak is " + plural(c.longest, "week") + " in a row (a streak is weeks in a row with at least one run).",
-        "Your latest streak is " + plural(c.current, "week") + ", counted up to your last run on " + c.lastDate + ".",
-        "In the weeks you ran, you did about " + round(c.sessions / c.activeWeeks, 1) + " runs and " +
-          Math.round(c.minutes / c.activeWeeks) + " active minutes per week."
-      ];
-      cards.push({
-        id: "weekly_consistency_and_persistence", title: "Weekly consistency", lines: lines,
-        stats: [
-          { value: c.activeWeeks + "/" + c.spanWeeks, label: "weeks with a run" },
-          { value: String(c.longest), label: "longest streak (weeks)" },
-          { value: String(c.current), label: "latest streak (weeks)" }
-        ],
-        bars: {
-          title: "Kilometres in your last " + WEEKS_SHOWN + " weeks",
-          items: c.weeks.map(function (w) {
-            return { label: w.label.slice(5), value: w.km, cls: w.sessions ? "good" : "mute",
-              text: w.sessions ? round(w.km, 1) + " km (" + plural(w.sessions, "run") + ")" : "no runs" };
-          })
-        }
-      });
-
-      cards.push({
-        id: "not_available_beginner", placeholder: true, title: "Not available yet",
-        lines: ["Run tags (casual or goal run) and park or street routes need information this dataset does not have, so they are left out."]
-      });
+      // Basic view: no KPI cards (the dashboard shows the last run, its comparison and the calendar).
       return cards;
     }
 
@@ -797,15 +769,6 @@
   };
 
   var CARD_REASONS = {
-    weekly_consistency_and_persistence: {
-      why: [
-        "For health, running regularly matters more than running far or fast. In a study of about 55,000 adults, Lee et al. (2014) found that runners had a lower risk of dying from any cause and from heart disease than non-runners, and that even small amounts (under 51 minutes a week, once or twice a week, at slow speeds) gave most of that benefit.",
-        "The WHO (2024) reports that nearly 1.8 billion adults do not move enough. For a beginner the first goal is to keep running every week, so this card counts weeks with a run and streaks, not speed. Strava's 2025 trend report (an industry source) describes the same move towards everyday movement.",
-        "People who are new to self-tracking lose interest when data is complex or feels unrelated to their daily life (Rapp & Cena, 2016), so this is one plain number per week. Pereira et al. (2021) review the psychological and behavioural factors linked to recreational running, which is why the beginner view is about the running habit and not about performance."
-      ],
-      caveat: "The health studies describe groups of people and cannot predict what will happen to one runner. A week here is a calendar week (Monday to Sunday) with at least one run.",
-      sources: ["Lee2014", "who2024", "strava2025", "Rapp2016", "Pereira2021", "Ni2019"]
-    },
     training_intensity_distribution: {
       why: [
         "Seiler (2010) found that successful endurance athletes across sports do about 80 % of their training sessions at low intensity and the rest at high intensity. That is why the weekly chart draws a line at 80 % low.",
@@ -841,14 +804,6 @@
       ],
       caveat: "This is a training signal, not a medical diagnosis. Heat, hills, caffeine, poor sleep or a loose chest strap can also raise heart rate. The +5 bpm flag line is our choice, not a value from the literature.",
       sources: ["halson2014", "Bourdon2017", "Seshadri2019", "Ni2019"]
-    },
-    not_available_beginner: {
-      why: [
-        "Where and why you run matters too. Bodin & Hartig (2003) studied whether running in a park or in a city changes the psychological restoration runners get, and Tegart et al. (2025) review 'runnability': how the environment supports running.",
-        "Runners also differ in why they run (Janssen et al., 2020; Pereira et al., 2021), so goal tags such as 'casual' or 'race training' would make the other cards more personal."
-      ],
-      caveat: "The Endomondo data has no GPS route, environment or run tags, so this card stays empty instead of guessing.",
-      sources: ["Bodin2003", "tegart2025", "janssen2020", "Pereira2021", "Ni2019"]
     },
     not_available_expert: {
       why: [
