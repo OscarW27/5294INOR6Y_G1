@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
 <link rel="stylesheet" href="css/tokens.css?v=20261130b">
-<link rel="stylesheet" href="css/components.css?v=20261130b">
+<link rel="stylesheet" href="css/components.css?v=20261203j">
 <script src="sidebar.js?v=20261130b"></script>
 <script id="auth-gate">
 // No sidebar until a workspace is picked; set before the first paint so the welcome screen never flashes it.
@@ -24,18 +24,25 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
     <a class="wordmark" href="index.html" aria-label="Tempo overview"><img src="img/tempo-mark.svg" width="33" height="33" alt=""><span class="brand">tempo<b>.</b></span></a>
     <button type="button" class="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11"/><path d="M10.5 6.5 9 8l1.5 1.5"/></svg></button>
   </div>
-  <p id="nav-eyebrow" class="eyebrow side-eyebrow">My training</p>
+  <div id="runner-mode-toggle" class="persona-tabs persona-tabs--side" role="group" aria-label="Perspective" hidden>
+    <button type="button" data-mode="Beginner" aria-pressed="false">Basic</button>
+    <button type="button" data-mode="Expert" aria-pressed="false">Advanced</button>
+  </div>
+  <button type="button" id="runner-mode-btn" class="mode-icon-btn" data-mode="Beginner" hidden>
+    <svg class="mode-icon mode-icon--basic" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 15V11M10 15V7M16 15V3" opacity=".35"/><path d="M4 15v-4"/></svg>
+    <svg class="mode-icon mode-icon--advanced" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 15v-4M10 15V7M16 15V3"/></svg>
+  </button>
   <nav class="side-nav" id="main-nav" aria-label="Site">
     <a href="#dashboard" data-section="dashboard" aria-current="page" class="active"><i class="nav-icon nav-icon--overview" aria-hidden="true"></i><span class="nav-label">Overview</span></a>
     <a href="#history" data-section="history" data-runner-only hidden><i class="nav-icon nav-icon--activity" aria-hidden="true"></i><span class="nav-label">Activities</span></a>
   </nav>
   <nav class="side-nav side-nav--bottom" aria-label="Account">
     <a href="settings.html"><i class="nav-icon nav-icon--settings" aria-hidden="true"></i><span class="nav-label">Settings</span></a>
-    <a href="#" id="logout-link" title="Log out and choose another workspace"><i class="nav-icon nav-icon--switch" aria-hidden="true"></i><span class="nav-label">Change profile</span></a>
     <div class="athlete">
       <span id="avatar" class="avatar" aria-hidden="true">A</span>
       <span class="athlete-text"><b id="whoami" class="brand-sub"></b><span id="whoami-sub"></span></span>
     </div>
+    <a href="#" id="logout-link" title="Log out and choose another workspace"><i class="nav-icon nav-icon--logout" aria-hidden="true"></i><span class="nav-label">Log out</span></a>
   </nav>
 </aside>
 
@@ -51,6 +58,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
   </div>
   <div class="ws-grid">
     <section class="ws-card" aria-labelledby="ws-runner">
+      <button type="button" class="card-close" aria-label="Close card">×</button>
       <div class="ws-art ws-art--runner"><img src="img/welcome-runner.svg" width="402" height="170" alt=""></div>
       <p class="eyebrow">Personal workspace</p>
       <h2 id="ws-runner">Runner</h2>
@@ -59,6 +67,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
       <button type="button" class="role-card ws-enter" data-role="Beginner runner">Enter workspace <img src="img/arrow-right.svg" width="19" height="19" alt=""></button>
     </section>
     <section class="ws-card" aria-labelledby="ws-pro">
+      <button type="button" class="card-close" aria-label="Close card">×</button>
       <div class="ws-art ws-art--pro"><img src="img/welcome-professional.svg" width="402" height="170" alt=""></div>
       <p class="eyebrow">Professional workspace</p>
       <h2 id="ws-pro">Professional</h2>
@@ -66,6 +75,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
       <div class="ws-modes"><button type="button" class="role-card" data-role="Coach">Coaching</button> · <button type="button" class="role-card" data-role="Medical professional">Medical monitoring</button></div>
       <button type="button" class="role-card ws-enter" data-role="Coach">Enter workspace <img src="img/arrow-right.svg" width="19" height="19" alt=""></button>
     </section>
+    <button type="button" id="ws-restore" class="btn btn--ghost" hidden>Show workspaces again</button>
   </div>
   <footer class="welcome-foot app-foot">
     <span>Tempo · Information Organisation · Endomondo historical data · prototype</span>
@@ -74,22 +84,9 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 
 <div id="app" class="page" hidden>
-  <div class="page-top">
-    <p class="crumbs"><em id="crumb-role">Runner</em> / <b id="crumb-page">Overview</b></p>
-    <div id="runner-picker" class="runner-picker" hidden>
-      <label for="kpi-runner-input">Runner ID</label>
-      <input type="text" id="kpi-runner-input" class="text-input" inputmode="numeric">
-      <button type="button" id="kpi-runner-show" class="btn">Show</button>
-    </div>
-  </div>
   <div class="page-head">
     <div>
       <h1><span id="page-title">Your running journey</span><span class="dot">.</span></h1>
-      <p id="page-sub">A clearer picture of your training, one run at a time.</p>
-    </div>
-    <div id="runner-mode-toggle" class="persona-tabs" role="group" aria-label="Perspective" hidden>
-      <button type="button" data-mode="Beginner" aria-pressed="false">Basic</button>
-      <button type="button" data-mode="Expert" aria-pressed="false">Advanced</button>
     </div>
   </div>
 
@@ -99,12 +96,9 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
   </section>
 
   <section id="kpi-panel" hidden>
-    <p id="kpi-meta" class="overview-meta" aria-live="polite">Loading KPIs…</p>
+    <p id="kpi-meta" class="overview-meta" aria-live="polite" hidden>Loading KPIs…</p>
     <div class="ov-row ov-row--top">
       <section id="profile-card" class="card card--profile" hidden></section>
-      <section id="week-card" class="card card--week" hidden></section>
-    </div>
-    <div class="ov-row ov-row--split">
       <section id="random-run-summary" class="card" hidden>
         <div class="card__head">
           <div>
@@ -115,10 +109,13 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
         <div id="last-run-chips" class="chips"></div>
         <div id="last-run-stats" class="stat-row"></div>
         <p id="random-run-text" class="card__text" aria-live="polite">Loading your last run…</p>
-        <p id="last-run-note" class="insight" hidden>The run focus was identified automatically from the recorded measurements (k-means clustering).</p>
       </section>
+    </div>
+    <div class="ov-row ov-row--split">
+      <section id="week-card" class="card card--week" hidden></section>
       <section id="mix-card" class="card card--signature" hidden></section>
     </div>
+    <section id="streak-card" class="card" hidden></section>
     <div id="kpi-cards" class="kpi-cards"></div>
   </section>
 
@@ -168,7 +165,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 </div>
 
-<script src="summary.js?v=20261130b"></script>
+<script src="summary.js?v=20261203a"></script>
 <script>
 // ---------- fake auth (no real backend) ----------
 var SESSION_KEY = "runtracker_session";
@@ -196,6 +193,11 @@ function setRunnerModeButtons(mode) {
     btn.classList.toggle("active", btn.dataset.mode === mode);
     btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode)); // the CSS also styles aria-pressed="true"
   });
+  var iconBtn = document.getElementById("runner-mode-btn"); // collapsed-sidebar version
+  iconBtn.dataset.mode = mode;
+  var label = (mode === "Expert" ? "Advanced" : "Basic") + " view (click to switch)";
+  iconBtn.title = label;
+  iconBtn.setAttribute("aria-label", label);
 }
 
 // The sidebar only exists for a logged-in user (see the auth-gate script in <head>).
@@ -236,7 +238,6 @@ function showSection(name) {
   document.getElementById("random-run-summary").hidden = !(runner && name === "dashboard");
   document.getElementById("kpi-panel").hidden = !(runner && name === "dashboard");
   document.getElementById("run-history").hidden = !(runner && name === "history");
-  document.getElementById("runner-picker").hidden = !(runner && name === "dashboard");
   document.getElementById("pro-empty").hidden = runner;
   if (name !== "history") closeSearch();
   updateHeader();
@@ -261,10 +262,6 @@ function updateHeader() {
   var runner = isRunner(session), mode = runner ? getRunnerMode(session) : null;
   var h = !runner ? HEADINGS.pro : currentSection === "history" ? HEADINGS.history : HEADINGS[mode];
   document.getElementById("page-title").textContent = h[0];
-  document.getElementById("page-sub").textContent = h[1];
-  document.getElementById("crumb-role").textContent = runner ? MODE_LABEL[mode] : session.role;
-  document.getElementById("crumb-page").textContent = currentSection === "history" ? "Activities" : "Overview";
-  document.getElementById("nav-eyebrow").textContent = runner ? "My training" : "Professional";
   document.getElementById("whoami-sub").textContent = runner ? MODE_LABEL[mode] : "Professional workspace";
   document.getElementById("avatar").textContent = runner ? "A" : session.role.charAt(0);
 }
@@ -277,10 +274,9 @@ function showApp(session) {
   app.dataset.theme = session.role;
   document.getElementById("whoami").textContent = isRunner(session) ? "Runner" : session.role; // sidebar person block
   document.getElementById("runner-mode-toggle").hidden = !isRunner(session);
+  document.getElementById("runner-mode-btn").hidden = !isRunner(session);
   if (isRunner(session)) setRunnerModeButtons(getRunnerMode(session));
   document.querySelectorAll("#main-nav a[data-runner-only]").forEach(function (a) { a.hidden = !isRunner(session); });
-  kpiRunner = null;
-  document.getElementById("kpi-runner-input").value = "";
   closeSearch();
   showSection(sectionFromHash());
   if (isRunner(session)) {
@@ -297,6 +293,20 @@ document.querySelectorAll(".role-card").forEach(function (card) {
   });
 });
 
+// Hero-page workspace cards are closable as a whole; closed for this view only (a refresh brings them back).
+document.querySelectorAll(".ws-card .card-close").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    btn.closest(".ws-card").hidden = true;
+    var anyVisible = false;
+    document.querySelectorAll(".ws-card").forEach(function (c) { if (!c.hidden) anyVisible = true; });
+    document.getElementById("ws-restore").hidden = anyVisible;
+  });
+});
+document.getElementById("ws-restore").addEventListener("click", function () {
+  document.querySelectorAll(".ws-card").forEach(function (c) { c.hidden = false; });
+  this.hidden = true;
+});
+
 document.getElementById("logout-link").addEventListener("click", function (e) {
   e.preventDefault();
   localStorage.removeItem(SESSION_KEY);
@@ -309,6 +319,12 @@ document.getElementById("logout-link").addEventListener("click", function (e) {
   if (typeof history !== "undefined" && history.replaceState && typeof location !== "undefined" && location.hash) {
     history.replaceState(null, "", location.pathname + location.search); // next login starts on the dashboard
   }
+});
+
+// Collapsed sidebar: the icon button clicks the other segment, so both controls share one code path.
+document.getElementById("runner-mode-btn").addEventListener("click", function () {
+  var other = this.dataset.mode === "Expert" ? "Beginner" : "Expert";
+  document.querySelector('#runner-mode-toggle button[data-mode="' + other + '"]').click();
 });
 
 // ---------- runner mode toggle (Beginner / Expert) ----------
@@ -353,7 +369,6 @@ function showLastRun(session) {
   out.textContent = "Loading your last run…";
   document.getElementById("last-run-chips").textContent = "";
   document.getElementById("last-run-stats").textContent = "";
-  document.getElementById("last-run-note").hidden = true;
   ensureRunHistory().then(function (runs) {
     document.getElementById("whoami").textContent = "Athlete ID " + runs[0].athlete;
     var triples = runs[0].triples; // history is sorted newest first
@@ -369,7 +384,6 @@ function showLastRun(session) {
 
 // ---------- KPI cards (runners only; maths in summary.js, real workouts.csv data of ONE runner) ----------
 var tsMap = null, tsPromise = null;   // timeseries.csv, loaded lazily (Expert mode only)
-var kpiRunner = null;                 // runner typed in the box; null = the run-history runner
 var kpiToken = 0;                     // ignore results of superseded renders
 
 function loadTimeseries() {
@@ -763,11 +777,7 @@ function openReason(card) {
       var a = el("a", "", s.link.indexOf("doi.org") >= 0 ? "DOI" : "Link");
       a.href = s.link; a.target = "_blank"; a.rel = "noopener";
       li.appendChild(a);
-      li.appendChild(document.createTextNode(" · "));
     }
-    var bib = el("a", "", "BibTeX");
-    bib.href = "sources.html#" + key;
-    li.appendChild(bib);
     ul.appendChild(li);
   });
   body.appendChild(ul);
@@ -812,7 +822,7 @@ function renderKpis(session) {
   document.getElementById("kpi-cards").textContent = "";
   var tsNote = "";
   ensureRunHistory().then(function (runs) {
-    var uid = kpiRunner || runs[0].athlete;
+    var uid = runs[0].athlete;
     return Promise.all([
       loadWorkouts(),
       mode === "Expert"
@@ -833,6 +843,7 @@ function renderKpis(session) {
     drawWeekCard(ctx);
     drawMixCard(ctx);
     drawProfileCard(ctx.athlete, token);
+    drawStreakCard(ctx);
     drawKpiCards(RunSummary.kpiCards(ctx, mode));
   }).catch(function (err) {
     if (token !== kpiToken) return;
@@ -871,11 +882,54 @@ function fmtHours(min) {
 }
 
 function clearOverviewCards() {
-  ["week-card", "mix-card", "profile-card"].forEach(function (id) {
+  ["week-card", "mix-card", "profile-card", "streak-card"].forEach(function (id) {
     var box = document.getElementById(id);
     box.textContent = "";
     box.hidden = true;
   });
+}
+
+// GitHub-style streak calendar: one column per week (Mon-Sun rows); cell green level comes from
+// RunSummary.streakCalendar (run minutes x km per day, 1-4 against the busiest day).
+function drawStreakCard(ctx) {
+  var box = document.getElementById("streak-card");
+  box.textContent = "";
+  var cal = RunSummary.streakCalendar(ctx.runs);
+  cardHead(box, "Streak calendar",
+    RunSummary.fmtDay(cal.firstWeek * 7 - 3) + " – " + RunSummary.fmtDay(ctx.runs[ctx.runs.length - 1].day) +
+    " · darker green = more run time × distance that day", cal.weeks + " weeks");
+  var months = el("div", "streak-months");
+  months.style.gridTemplateColumns = "repeat(" + cal.weeks + ", 1fr)";
+  var grid = el("div", "streak-grid");
+  grid.setAttribute("role", "img");
+  var active = 0;
+  for (var k in cal.byDay) if (cal.byDay[k].level > 0) active++;
+  grid.setAttribute("aria-label", "Calendar of the last " + cal.weeks + " weeks; " + active +
+    " days with runs, darker green means more run time times distance.");
+  var prevMonth = "";
+  for (var w = cal.firstWeek; w <= cal.lastWeek; w++) {
+    var monday = w * 7 - 3; // weekIndex * 7 is that week's Thursday
+    var label = RunSummary.fmtDay(monday).split(" ")[1];
+    months.appendChild(el("span", "", label !== prevMonth ? label : ""));
+    prevMonth = label;
+    for (var row = 0; row < 7; row++) {
+      var day = monday + row, d = cal.byDay[day];
+      var cell = el("div", "streak-cell streak-" + (d ? d.level : 0));
+      var date = RunSummary.fmtDay(day);
+      cell.title = d
+        ? date + ": " + d.runs + (d.runs === 1 ? " run, " : " runs, ") +
+          (Math.round(d.km * 10) / 10) + " km in " + Math.round(d.minutes) + " min"
+        : date + ": no runs";
+      grid.appendChild(cell);
+    }
+  }
+  box.appendChild(months);
+  box.appendChild(grid);
+  var legend = el("div", "streak-legend", "Less ");
+  for (var lv = 0; lv <= 4; lv++) legend.appendChild(el("i", "streak-cell streak-" + lv));
+  legend.appendChild(document.createTextNode(" More"));
+  box.appendChild(legend);
+  box.hidden = false;
 }
 
 // Last run: run-focus chip and the four recorded figures (design "Last run" card).
@@ -892,7 +946,6 @@ function drawLastRunFacts(triples) {
   if (min !== undefined) stats.appendChild(statEl("Duration", String(Math.round(min)), "min"));
   if (hr !== undefined) stats.appendChild(statEl("Avg. HR", String(Math.round(hr)), "bpm"));
   if (up !== undefined) stats.appendChild(statEl("Ascent", String(Math.round(up)), "m"));
-  document.getElementById("last-run-note").hidden = !focus;
 }
 
 // Latest recorded week: the ISO week of the runner's last real run.
@@ -907,6 +960,14 @@ function drawWeekCard(ctx) {
   right.appendChild(statEl("Activities", String(w.sessions), w.sessions === 1 ? "run" : "runs", "This week", "md"));
   right.appendChild(statEl("Consistency", String(w.streak), w.streak === 1 ? "week" : "weeks", "Active streak", "md"));
   right.appendChild(statEl("Average pace", w.pace === null ? "–" : RunSummary.fmtPace(w.pace), "/km", "Weekly average", "md"));
+  var lastRun = ctx.runs[ctx.runs.length - 1], totalKm = 0, weeks = {};
+  ctx.runs.forEach(function (r) { totalKm += r.km; weeks[RunSummary.weekIndex(r.day)] = 1; });
+  var goal = totalKm / Object.keys(weeks).length; // average distance per week with a run
+  right.appendChild(statEl("Default goal", (Math.round(goal * 10) / 10).toFixed(1), "km", "Your weekly average", "md"));
+  var diff = Math.round((lastRun.km - goal) * 10) / 10;
+  var cmp = Math.abs(diff) < 0.05 ? "Right on your weekly average"
+    : Math.abs(diff).toFixed(1) + " km " + (diff > 0 ? "over" : "under") + " your weekly average";
+  right.appendChild(statEl("Last run", (Math.round(lastRun.km * 10) / 10).toFixed(1), "km", cmp, "md"));
   grid.appendChild(right);
   box.appendChild(grid);
   box.hidden = false;
@@ -971,14 +1032,6 @@ function drawProfileCard(uid, token) {
     box.hidden = false;
   }).catch(function () { /* the profile card is optional */ });
 }
-
-document.getElementById("kpi-runner-show").addEventListener("click", function () {
-  var v = document.getElementById("kpi-runner-input").value.trim();
-  var session = getSession();
-  if (!v || !isRunner(session)) return;
-  kpiRunner = v;
-  renderKpis(session);
-});
 
 // ---------- run history + search (runners only; mapping in summary.js) ----------
 var HISTORY_SIZE = 10;
@@ -1122,5 +1175,6 @@ if (typeof window !== "undefined" && window.addEventListener) {
   if (session && session.role) showApp(session); else showLogin();
 })();
 </script>
+<a class="tech-label" href="technical.html">Technical</a>
 </body>
 </html>

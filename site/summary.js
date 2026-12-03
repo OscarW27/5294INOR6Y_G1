@@ -203,7 +203,6 @@
   var STRAIN_BASELINE_MIN = 5;
   var STRAIN_FLAG_BPM = 5;
   var DRIFT_MIN_MINUTES = 20;
-  var SESSIONS_SHOWN = 5;
   var COUPLING_SHOWN = 5;
   var LOW_SHARE_TARGET = 0.80; // ~80 % low-intensity share of polarized/pyramidal training (Seiler 2010)
 
@@ -403,8 +402,8 @@
   function consistencyKpi(runs) {
     var byWeek = {};
     runs.forEach(function (r) {
-      var w = weekIndex(r.day), b = byWeek[w] || (byWeek[w] = { sessions: 0, minutes: 0 });
-      b.sessions++; b.minutes += r.minutes;
+      var w = weekIndex(r.day), b = byWeek[w] || (byWeek[w] = { sessions: 0, minutes: 0, km: 0 });
+      b.sessions++; b.minutes += r.minutes; b.km += r.km;
     });
     var keys = Object.keys(byWeek).map(Number).sort(function (a, b) { return a - b; });
     var first = keys[0], last = keys[keys.length - 1], longest = 0, cur = 0, prev = null, sessions = 0, minutes = 0;
@@ -416,23 +415,13 @@
     var weeks = [];
     for (var w = last - WEEKS_SHOWN + 1; w <= last; w++) {
       var b = byWeek[w];
-      weeks.push({ label: weekLabel(w), sessions: b ? b.sessions : 0, minutes: b ? b.minutes : 0 });
+      weeks.push({ label: weekLabel(w), sessions: b ? b.sessions : 0, minutes: b ? b.minutes : 0, km: b ? b.km : 0 });
     }
     return {
       firstDate: runs[0].date, lastDate: runs[runs.length - 1].date,
       spanWeeks: last - first + 1, activeWeeks: keys.length, sessions: sessions, minutes: minutes,
       longest: longest, current: cur, weeks: weeks
     };
-  }
-
-  // ---- KPI 2: simple session summaries (from triples) ----
-  function buildSessionLine(triples) {
-    var date = obj(triples, "startDate"), dist = obj(triples, "distanceKm"),
-        dur = obj(triples, "durationMinutes"), pace = obj(triples, "paceMinPerKm");
-    var s = "On " + date + " you ran " + (dist !== undefined ? round(dist, 1) + " km" : "a run") +
-      (dur !== undefined ? " in " + plural(Math.round(dur), "minute") : "") + ".";
-    if (pace !== undefined) s += " Your average pace was " + fmtPace(pace) + " minutes per kilometre.";
-    return s;
   }
 
   // ---- KPI 3: training intensity distribution ----
@@ -598,6 +587,29 @@
     };
   }
 
+  // GitHub-style streak calendar data: per-day score = run minutes x km, in the trailing 53 weeks
+  // up to the runner's last run (the data is historical, so "now" would show an empty calendar).
+  // level 1-4 scales with the busiest day (level = ceil(4 * score / max)); 0 = no runs that day.
+  var STREAK_WEEKS = 53;
+  function streakCalendar(runs) {
+    var byDay = {}, max = 0;
+    runs.forEach(function (r) {
+      var d = byDay[r.day] || (byDay[r.day] = { day: r.day, runs: 0, minutes: 0, km: 0, score: 0, level: 0 });
+      d.runs++; d.minutes += r.minutes; d.km += r.km;
+    });
+    for (var k in byDay) {
+      var d = byDay[k];
+      d.score = d.minutes * d.km;
+      if (d.score > max) max = d.score;
+    }
+    for (var k2 in byDay) {
+      var e = byDay[k2];
+      e.level = e.score > 0 ? Math.max(1, Math.ceil(4 * e.score / max)) : 0;
+    }
+    var lastWeek = weekIndex(runs[runs.length - 1].day);
+    return { byDay: byDay, max: max, firstWeek: lastWeek - STREAK_WEEKS + 1, lastWeek: lastWeek, weeks: STREAK_WEEKS };
+  }
+
   // Share of the runner's runs per run focus (the CSV run_focus label); unlabelled runs are counted as unclassified.
   function focusMix(runs) {
     var counts = { "Continuous": 0, "Stop-and-go": 0, "Unclassified": 0 };
@@ -646,27 +658,12 @@
           { value: String(c.current), label: "latest streak (weeks)" }
         ],
         bars: {
-          title: "Active minutes in your last " + WEEKS_SHOWN + " weeks",
+          title: "Kilometres in your last " + WEEKS_SHOWN + " weeks",
           items: c.weeks.map(function (w) {
-            return { label: w.label.slice(5), value: w.minutes, cls: w.sessions ? "good" : "mute",
-              text: w.sessions ? Math.round(w.minutes) + " min (" + plural(w.sessions, "run") + ")" : "no runs" };
+            return { label: w.label.slice(5), value: w.km, cls: w.sessions ? "good" : "mute",
+              text: w.sessions ? round(w.km, 1) + " km (" + plural(w.sessions, "run") + ")" : "no runs" };
           })
         }
-      });
-
-      var recent = runs.slice(-SESSIONS_SHOWN).reverse();
-      lines = recent.map(function (r) { return buildSessionLine(sessionTriples(r)); });
-      var km = 0, min = 0;
-      recent.forEach(function (r) { km += r.km; min += r.minutes; });
-      lines.push("Together these " + recent.length + " runs: " + round(km, 1) + " km in " + Math.round(min) + " minutes" +
-        (km > 0 ? ", an average pace of " + fmtPace(min / km) + " minutes per kilometre." : "."));
-      cards.push({
-        id: "simple_session_summaries", title: "Your latest runs", lines: lines,
-        stats: [
-          { value: round(recent[0].km, 1) + " km", label: "last run, " + Math.round(recent[0].minutes) + " min" },
-          { value: fmtPace(60 / recent[0].speed), label: "last run pace, min/km" },
-          { value: round(km, 1) + " km", label: "last " + recent.length + " runs together" }
-        ]
       });
 
       cards.push({
@@ -809,15 +806,6 @@
       caveat: "The health studies describe groups of people and cannot predict what will happen to one runner. A week here is a calendar week (Monday to Sunday) with at least one run.",
       sources: ["Lee2014", "who2024", "strava2025", "Rapp2016", "Pereira2021", "Ni2019"]
     },
-    simple_session_summaries: {
-      why: [
-        "Runners mostly check their tracker right after a run, looking at distance, duration and pace, and use that to judge progress towards their own goals (Karahanoğlu et al., 2021).",
-        "Different types of recreational runners use running technology differently, and less performance-focused runners use fewer features (Janssen et al., 2020). So the beginner view shows only these three familiar numbers, written as sentences.",
-        "People without self-tracking experience need data in plain, meaningful terms (Rapp & Cena, 2016), so units and terms such as pace are explained in words."
-      ],
-      caveat: "Pace comes from the average speed of the run (60 ÷ km/h), so pauses and hills are averaged out.",
-      sources: ["karahanoglu2021", "janssen2020", "Rapp2016", "Ni2019"]
-    },
     training_intensity_distribution: {
       why: [
         "Seiler (2010) found that successful endurance athletes across sports do about 80 % of their training sessions at low intensity and the rest at high intensity. That is why the weekly chart draws a line at 80 % low.",
@@ -881,7 +869,7 @@
     userRuns: userRuns, parseTimeseries: parseTimeseries, refHrMax: refHrMax,
     zonesFromSeries: zonesFromSeries, zonesFromSummary: zonesFromSummary, runMetrics: runMetrics,
     sessionTriples: sessionTriples, metricTriples: metricTriples, buildKpiContext: buildKpiContext,
-    consistencyKpi: consistencyKpi, buildSessionLine: buildSessionLine, tidKpi: tidKpi, weeklyZonesKpi: weeklyZonesKpi,
+    consistencyKpi: consistencyKpi, tidKpi: tidKpi, weeklyZonesKpi: weeklyZonesKpi,
     strainScatter: strainScatter,
     couplingKpi: couplingKpi, periodizedKpi: periodizedKpi, strainKpi: strainKpi,
     buildExpertRunLine: buildExpertRunLine, kpiCards: cardsWithReasons,
@@ -894,7 +882,7 @@
     buildIndex: buildIndex,
     searchIndex: searchIndex,
     // Overview cards
-    fmtDay: fmtDay, fmtRange: fmtRange, latestWeekKpi: latestWeekKpi, focusMix: focusMix,
+    fmtDay: fmtDay, fmtRange: fmtRange, latestWeekKpi: latestWeekKpi, streakCalendar: streakCalendar, focusMix: focusMix,
     runningPattern: runningPattern, focusOf: focusOf
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

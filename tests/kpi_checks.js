@@ -157,16 +157,27 @@ check("KPI1 weekly consistency: sessions/minutes/streaks", () => {
   assert.deepStrictEqual(WEEKS8, ["2015-W41", "2015-W42", "2015-W43", "2015-W44", "2015-W45", "2015-W46", "2015-W47", "2015-W48"]);
   assert.deepStrictEqual(c.weeks.map(w => w.sessions), [0, 0, 0, 0, 0, 0, 1, 1]);
   near(c.weeks[6].minutes, 51.93, 1e-6);
+  near(c.weeks[6].km, 10.0, 1e-9); // 2015-W47 run 633683978 is 10.0 km
+  near(c.weeks[7].km, 9.75, 1e-9);
 });
 
-check("KPI2 simple session summaries: line + totals from distance/duration/speed", () => {
-  const last = ctx.runs[N - 1];
-  assert.strictEqual(RS.buildSessionLine(RS.sessionTriples(last)),
-    "On 2015-11-24 you ran 9.8 km in 52 minutes. Your average pace was 5:21 minutes per kilometre.");
+check("Streak calendar: per-day minutes x km, levels 1-4 against the busiest day, trailing 53 weeks to the last run", () => {
+  const cal = RS.streakCalendar(ctx.runs);
+  const dayOf = d => Math.floor(Date.parse(d + "T00:00:00Z") / 864e5);
+  assert.strictEqual(Object.keys(cal.byDay).length, N); // all 22 runs fall on distinct days
+  near(Object.keys(cal.byDay).reduce((a, k) => a + cal.byDay[k].minutes, 0), 1579.18, 1e-6);
+  const big = cal.byDay[dayOf("2013-02-11")]; // 223.1 min x 30.57 km, the busiest day
+  near(big.score, 223.1 * 30.57, 1e-9); near(cal.max, big.score, 1e-12); assert.strictEqual(big.level, 4);
+  const small = cal.byDay[dayOf("2013-07-11")]; // 29 min x 6.49 km, the lightest day
+  near(small.score, 29 * 6.49, 1e-9); assert.strictEqual(small.level, 1);
+  assert.strictEqual(cal.weeks, 53);
+  assert.strictEqual(cal.lastWeek, Math.floor((dayOf("2015-11-24") + 3) / 7));
+  assert.strictEqual(cal.firstWeek, cal.lastWeek - 52);
+  assert.strictEqual((cal.lastWeek * 7 + 3) - (cal.firstWeek * 7 - 3) + 1, 53 * 7); // window = 53 whole Mon-Sun weeks
+});
+
+check("fmtPace formats minutes per kilometre as m:ss", () => {
   assert.strictEqual(RS.fmtPace(60 / 11.22), "5:21");
-  const card = RS.kpiCards(ctx, "Beginner").find(c => c.id === "simple_session_summaries");
-  assert.strictEqual(card.lines.length, 6);
-  assert.strictEqual(card.lines[5], "Together these 5 runs: 49.5 km in 267 minutes, an average pace of 5:23 minutes per kilometre.");
 });
 
 check("KPI3 zones: estimated run == independent truncated-normal integration", () => {
@@ -265,7 +276,7 @@ check("Triples: emitted predicates/individuals all exist in site/ontology.ttl", 
 
 check("Wording: Beginner plain vs Expert compact; same runner, different text", () => {
   const b = RS.kpiCards(ctx, "Beginner"), e = RS.kpiCards(ctx, "Expert");
-  assert.deepStrictEqual(b.map(c => c.id), ["weekly_consistency_and_persistence", "simple_session_summaries", "not_available_beginner"]);
+  assert.deepStrictEqual(b.map(c => c.id), ["weekly_consistency_and_persistence", "not_available_beginner"]);
   assert.deepStrictEqual(e.map(c => c.id), ["training_intensity_distribution", "internal_vs_external_load_coupling",
     "periodized_load_progression", "physiological_strain_and_fatigue_indicators", "not_available_expert"]);
   assert.ok(b[0].lines[0].startsWith("You ran in 19 of the 208 weeks"));
@@ -291,8 +302,10 @@ check("Visual data: stats/zones/bars match the KPI values", () => {
   const b = RS.kpiCards(ctx, "Beginner"), e = RS.kpiCards(ctx, "Expert");
   assert.deepStrictEqual(b[0].stats.map(s => s.value), ["19/208", "4", "2"]);
   assert.deepStrictEqual(b[0].bars.items.map(i => i.cls), ["mute", "mute", "mute", "mute", "mute", "mute", "good", "good"]);
-  assert.strictEqual(b[0].bars.items[6].text, "52 min (1 run)");
-  assert.deepStrictEqual(b[1].stats.map(s => s.value), ["9.8 km", "5:21", "49.5 km"]);
+  assert.strictEqual(b[0].bars.items[6].text, "10 km (1 run)");
+  assert.strictEqual(b[0].bars.items[7].text, "9.8 km (1 run)");
+  near(b[0].bars.items[6].value, 10.0, 1e-9);
+  assert.strictEqual(b[0].bars.title, "Kilometres in your last 8 weeks");
   const z = e[0].zones;
   assert.deepStrictEqual(z.map(r => r.label), ["All 10 runs", "Time-series (1 run)", "Summary estimate (9 runs)"]);
   z.forEach(r => near(r.low + r.mod + r.high, 1, 1e-9));
@@ -425,24 +438,34 @@ const liTexts = card => findAll(card, e => e.tag === "li").map(li => li.textCont
 const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi);
 
 (async function partB() {
+  // Pin the random history pick to runner UID so the dashboard assertions stay deterministic.
+  const allRows = RS.parseCsv(fs.readFileSync(path.join(ROOT, "site/data/workouts.csv"), "utf8"));
+  const uidIdx = allRows.findIndex(r => String(r.user_id) === UID);
+  const realRandom = Math.random;
+  Math.random = () => (uidIdx + 0.5) / allRows.length;
   let env = bootDashboard({ runtracker_session: JSON.stringify({ role: "Beginner runner" }) });
   await settle();
-  check("dashboard Beginner runner: KPI panel visible, 2 KPI cards + 1 placeholder, no timeseries fetch", () => {
+  check("dashboard Beginner runner: KPI panel visible, 1 KPI card + 1 placeholder, no timeseries fetch", () => {
     assert.strictEqual(env.dom.byId["kpi-panel"].hidden, false);
-    assert.deepStrictEqual(cardIds(env), ["weekly_consistency_and_persistence", "simple_session_summaries", "not_available_beginner"]);
+    assert.deepStrictEqual(cardIds(env), ["weekly_consistency_and_persistence", "not_available_beginner"]);
     assert.ok(!env.fetchLog.some(u => /timeseries/.test(u)));
     const who = env.dom.byId["whoami"].textContent.match(/ID (\d+)/);
     assert.ok(who && env.dom.byId["kpi-meta"].textContent.indexOf("Runner " + who[1] + ":") === 0, "KPI runner == run-history runner");
+    assert.strictEqual(who[1], UID, "pinned history runner");
+    assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777: 22 runs from 2011-12-10 to 2015-11-24") === 0);
+    assert.strictEqual(liTexts(env.dom.byId["kpi-cards"].children[0])[0],
+      "You ran in 19 of the 208 weeks between 2011-12-10 and 2015-11-24.");
     assert.ok(/real start dates/.test(env.dom.byId["kpi-meta"].textContent));
   });
 
-  env.dom.byId["kpi-runner-input"].value = UID;
-  env.dom.byId["kpi-runner-show"].click();
-  await settle();
-  check("runner box selects runner 3083777: meta + real first/last dates", () => {
-    assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777: 22 runs from 2011-12-10 to 2015-11-24") === 0);
-    const w = liTexts(env.dom.byId["kpi-cards"].children[0]);
-    assert.strictEqual(w[0], "You ran in 19 of the 208 weeks between 2011-12-10 and 2015-11-24.");
+  check("streak calendar card: visible, 53 columns x 7 day cells with level classes and tooltips", () => {
+    const card = env.dom.byId["streak-card"];
+    assert.strictEqual(card.hidden, false);
+    const grid = findAll(card, e => (e.className || "").split(" ").indexOf("streak-grid") >= 0)[0];
+    assert.strictEqual(grid.children.length, 53 * 7);
+    assert.ok(grid.children.every(c => /^streak-cell streak-[0-4]$/.test(c.className)));
+    assert.ok(grid.children.some(c => /streak-[1-4]$/.test(c.className)), "days with runs are shaded (level math itself is checked in part A)");
+    assert.ok(grid.children.every(c => c.title.length > 0));
   });
 
   clickMode(env, "Expert");
@@ -496,7 +519,6 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
     const dlg = env.dom.byId["why-dialog"], body = env.dom.byId["why-body"];
     assert.strictEqual(dlg.getAttribute("open"), "");
     assert.ok(/Seiler \(2010\)/.test(body.textContent) && /Kenneally/.test(body.textContent));
-    assert.ok(findAll(body, e => e.tag === "a").some(a => a.href === "sources.html#seiler2010"));
     env.dom.byId["why-close"].click();
     assert.strictEqual(dlg.getAttribute("open"), null);
   });
@@ -505,14 +527,6 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
   await settle();
   check("toggle back to Beginner restores beginner cards", () => {
     assert.strictEqual(cardIds(env)[0], "weekly_consistency_and_persistence");
-  });
-
-  env.dom.byId["kpi-runner-input"].value = "000";
-  env.dom.byId["kpi-runner-show"].click();
-  await settle();
-  check("unknown runner id shows a clear message and no cards", () => {
-    assert.strictEqual(env.dom.byId["kpi-meta"].textContent, "No usable runs found for runner 000.");
-    assert.strictEqual(cardIds(env).length, 0);
   });
 
   const navTo = section => {
@@ -549,6 +563,7 @@ const cardIds = env => env.dom.byId["kpi-cards"].children.map(c => c.dataset.kpi
       "periodized_load_progression", "physiological_strain_and_fatigue_indicators", "not_available_expert"]);
   });
 
+  Math.random = realRandom;
   console.log("\n" + passed + " passed, " + failed + " failed");
   process.exit(failed ? 1 : 0);
 })();
