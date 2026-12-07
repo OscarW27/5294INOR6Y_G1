@@ -541,7 +541,7 @@
       tableBox.appendChild(table(head, numeric, list.slice(0, actState.shown).map(function (r) {
         var dateCell = el("span", "", fmtDay(r.day));
         if (r.trace) dateCell.appendChild(el("span", "pro-trace", "trace"));
-        var row = [dateCell, focusChip(r.focus), fmt1(r.dist) + " km", fmtMin(r.dur), r.pace ? fmtPace(r.pace) + "/km" : "—",
+        var row = [dateCell, A.runTags(r), fmt1(r.dist) + " km", fmtMin(r.dur), r.pace ? fmtPace(r.pace) + "/km" : "—",
           r.hr === null ? "—" : fmt0(r.hr) + " bpm", r.ascent === null ? "—" : fmt0(r.ascent) + " m", link("Details ↗", "#activity/" + r.id)];
         if (!a) row.unshift(link(runnerName(r.uid), "#activities/" + r.uid, ""));
         return row;

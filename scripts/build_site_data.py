@@ -1,13 +1,14 @@
 """Build the website's CSV files from the labelled dataset in data/.
 
-The website is built ONLY from data/labelled_dataset.json (written by
-Analysis/labelled/labelling.ipynb). Run from the repo root:
+The website is built from data/labelled_dataset.json (written by
+Analysis/labelled/labelling.ipynb), plus the interval tag from
+Analysis/labeling_interval/RunTags.csv (written by RunTags.ipynb). Run from the repo root:
 
     python scripts/build_site_data.py
 
 Writes to site/data/:
 
-    workouts.csv     one row per run: summary metrics + run focus (k-means label)
+    workouts.csv     one row per run: summary metrics + run focus (k-means label) + interval (1 = interval session)
     users.csv        one row per athlete: aggregate stats + running pattern (k-means label)
     timeseries.csv   full time series of the sampled runs that carry one in the dataset
                      (long format: one row per run per sample)
@@ -20,6 +21,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "data" / "labelled_dataset.json"
+TAGS = ROOT / "Analysis" / "labeling_interval" / "RunTags.csv"
 OUT = ROOT / "site" / "data"
 
 # dataset field -> site column (order = column order of workouts.csv)
@@ -62,7 +64,19 @@ def build_workouts(athletes: dict) -> pd.DataFrame:
             row.update({col: run.get(field) for field, col in RUN_COLUMNS.items()})
             rows.append(row)
     w = pd.DataFrame(rows).sort_values(["user_id", "start_date", "workout_id"])
-    return blank_implausible_hr(w).round(2)
+    w = blank_implausible_hr(w).round(2)
+    return add_interval_tag(w)
+
+
+def add_interval_tag(w: pd.DataFrame) -> pd.DataFrame:
+    # Interval tag (hidden Markov model + GMM on the speed series, RunTags.ipynb): 1 = interval session, 0 = not.
+    # Runs without a tag (none at the moment) get 0, so the site never shows a tag it cannot back up.
+    tags = pd.read_csv(TAGS, usecols=["workout_id", "is_interval"])
+    flag = tags.set_index("workout_id")["is_interval"].astype(str).str.lower().eq("true")
+    w["interval"] = w["workout_id"].map(flag).fillna(False).astype(int)
+    missing = (~w["workout_id"].isin(flag.index)).sum()
+    print(f"  interval tag: {w['interval'].sum():,} interval runs of {len(w):,} ({missing:,} runs without a tag)")
+    return w
 
 
 def build_users(w: pd.DataFrame, athletes: dict) -> pd.DataFrame:
@@ -102,6 +116,8 @@ def build_timeseries(athletes: dict) -> pd.DataFrame:
 def main() -> None:
     if not SRC.exists():
         raise SystemExit(f"{SRC} not found. Run Analysis/labelled/labelling.ipynb first.")
+    if not TAGS.exists():
+        raise SystemExit(f"{TAGS} not found. Run Analysis/labeling_interval/RunTags.ipynb first.")
 
     print(f"Reading {SRC.relative_to(ROOT)} ...")
     athletes = json.loads(SRC.read_text())["athletes"]

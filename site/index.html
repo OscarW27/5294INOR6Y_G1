@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
 <link rel="stylesheet" href="css/tokens.css?v=20261130b">
-<link rel="stylesheet" href="css/components.css?v=20261207a">
+<link rel="stylesheet" href="css/components.css?v=20261207b">
 <link rel="stylesheet" href="css/professional.css?v=20261207a">
 <script src="sidebar.js?v=20261207a"></script>
 <script id="auth-gate">
@@ -177,8 +177,8 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 
 <script src="summary.js?v=20261207a"></script>
-<script src="activity.js?v=20261207a"></script>
-<script src="professional.js?v=20261207a"></script>
+<script src="activity.js?v=20261207b"></script>
+<script src="professional.js?v=20261207b"></script>
 <script>
 // ---------- fake auth (no real backend) ----------
 var SESSION_KEY = "runtracker_session";
@@ -983,6 +983,13 @@ function focusChip(key) {
   var f = FOCUS_CHIP[key] || ["Unclassified", "chip--unclassified"];
   return el("span", "chip " + f[1], f[0]);
 }
+// "Interval" tag next to the run focus chip, only on runs the interval detector marked (Analysis/labeling_interval/RunTags.ipynb).
+var INTERVAL_TIP = "Interval session: repeated fast blocks with slower recovery in between, detected from the speed pattern.";
+function intervalTag() {
+  var t = el("span", "chip chip--interval", "Interval");
+  t.title = INTERVAL_TIP;
+  return t;
+}
 // Label, big figure + unit, optional caption.
 function statEl(label, value, unit, note, size) {
   var d = el("div", "stat");
@@ -1404,7 +1411,10 @@ function renderRunItems(ul, runs, withTime) {
   ul.appendChild(head);
   runs.forEach(function (r) {
     var li = document.createElement("li");
-    li.appendChild(focusChip(r.cls));
+    var tags = el("span", "chip-group");
+    tags.appendChild(focusChip(r.cls));
+    if (r.interval) tags.appendChild(intervalTag());
+    li.appendChild(tags);
     li.appendChild(el("span", "when", withTime ? fmtWhen(r.when) : "Runner " + r.athlete));
     li.appendChild(el("span", "", r.km === null ? "? km" : r.km.toFixed(1) + " km"));
     li.appendChild(el("span", "", r.minutes === null ? "? min" : r.minutes + " min"));
@@ -1414,7 +1424,7 @@ function renderRunItems(ul, runs, withTime) {
     li.className = "run-item";
     li.tabIndex = 0;
     li.setAttribute("role", "button");
-    li.setAttribute("aria-label", "Open run details: " + RunSummary.formatRun(r) + (withTime ? ", " + fmtWhen(r.when) : ", runner " + r.athlete));
+    li.setAttribute("aria-label", "Open run details: " + RunSummary.formatRun(r) + (r.interval ? ", interval session" : "") + (withTime ? ", " + fmtWhen(r.when) : ", runner " + r.athlete));
     // History rows open the run's own page (#run/<id>); other lists keep the quick popup.
     var open = function () { if (withTime && r.id) location.hash = "#run/" + r.id; else openRunDialog(r, withTime); };
     li.addEventListener("click", open);
@@ -1507,10 +1517,12 @@ function ensureRunHistory() {
     }
     var now = Date.now(), runs = [];
     for (var guard = 0; runs.length < HISTORY_SIZE && guard < 1000; guard++) {
-      var t = RunSummary.rowToTriples(own[Math.floor(Math.random() * own.length)]);
+      var row = own[Math.floor(Math.random() * own.length)];
+      var t = RunSummary.rowToTriples(row);
       if (!t) continue;
       var info = RunSummary.runInfo(t);
       info.triples = t;
+      info.interval = String(row.interval) === "1"; // interval tag (RunTags.ipynb), read from the data, not the ontology
       info.when = new Date(now - Math.random() * WEEK_MS);
       runs.push(info);
     }

@@ -431,6 +431,17 @@ function findAll(node, pred, out) { out = out || []; node.children.forEach(c => 
 const liTexts = card => findAll(card, e => e.tag === "li").map(li => li.textContent);
 const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].children : []).map(c => c.dataset.kpi); // Basic view draws no cards
 
+check("Interval tag data: workouts.csv 'interval' column is 0/1 and matches Analysis/labeling_interval/RunTags.csv", () => {
+  const rows = RS.parseCsv(wText);
+  assert.ok(rows.every(r => r.interval === "0" || r.interval === "1"), "interval is 0 or 1 on every run");
+  const tags = {};
+  fs.readFileSync(path.join(ROOT, "Analysis/labeling_interval/RunTags.csv"), "utf8").split(/\r?\n/).slice(1).forEach(l => {
+    if (!l) return; const c = l.split(","); tags[c[0]] = c[12] === "True"; // column 12 = is_interval
+  });
+  assert.ok(rows.every(r => (r.interval === "1") === !!tags[r.workout_id]), "same flag as RunTags.csv");
+  assert.strictEqual(rows.filter(r => r.interval === "1").length, 6321);
+});
+
 (async function partB() {
   // Pin the random history pick to runner UID so the dashboard assertions stay deterministic.
   const allRows = RS.parseCsv(fs.readFileSync(path.join(ROOT, "site/data/workouts.csv"), "utf8"));
@@ -448,6 +459,19 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
     assert.strictEqual(who[1], UID, "pinned history runner");
     assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777: 22 runs from 2011-12-10 to 2015-11-24") === 0);
     assert.ok(/real start dates/.test(env.dom.byId["kpi-meta"].textContent));
+  });
+
+  check("Activities list: Interval tag next to the run focus chip exactly on interval runs", () => {
+    const own = allRows.filter(r => String(r.user_id) === UID), ids = new Set(own.filter(r => r.interval === "1").map(r => r.workout_id));
+    const items = findAll(env.dom.byId["run-history-list"], e => (e.className || "") === "run-item");
+    assert.strictEqual(items.length, 10);
+    items.forEach(li => {
+      const tag = findAll(li, e => /chip--interval/.test(e.className || ""));
+      assert.ok(tag.length <= 1);
+      assert.strictEqual(tag.length === 1, /interval session/.test(li.getAttribute("aria-label")), "tag and screen-reader label agree");
+      if (tag.length) assert.strictEqual(tag[0].textContent, "Interval");
+    });
+    assert.ok(ids.size > 0 || items.every(li => !/interval session/.test(li.getAttribute("aria-label"))));
   });
 
   check("streak calendar card: visible, 26 columns x 7 day cells with level classes and tooltips", () => {
