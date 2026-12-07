@@ -772,7 +772,7 @@
       tc.appendChild(link);
       return;
     }
-    tc.appendChild(timelineChart(series, model.ref, innerWidth(tc)));
+    tc.appendChild(timelineChart(series, model.ref, innerWidth(tc), m));
     var sp = proCard("Splits", "Time per kilometre and the two halves of the run.", "splits");
     box.appendChild(sp);
     drawSplits(sp, splitsOf(series), m);
@@ -806,12 +806,25 @@
     return wrap;
   }
 
-  function timelineChart(s, ref, W) {
+  function binSeries(s, nBins) {
+    var t0 = s[0][0], size = (s[s.length - 1][0] - t0) / nBins || 1, bins = [], out = [];
+    for (var b = 0; b < nBins; b++) bins.push({ n: 0, t: 0, hn: 0, hr: 0, sp: 0, al: 0 });
+    s.forEach(function (q) {
+      var bin = bins[Math.min(nBins - 1, Math.floor((q[0] - t0) / size))];
+      bin.n++; bin.t += q[0]; bin.sp += q[2]; bin.al += q[3];
+      if (q[1] !== null && !isNaN(q[1])) { bin.hn++; bin.hr += q[1]; }
+    });
+    bins.forEach(function (bin) { if (bin.n) out.push([bin.t / bin.n, bin.hn ? bin.hr / bin.hn : null, bin.sp / bin.n, bin.al / bin.n]); });
+    return out;
+  }
+
+  function timelineChart(raw, ref, W, m) {
+    var s = binSeries(raw, Math.min(48, Math.max(12, Math.round(W / 22))));
     var wrap = el("div", "chart pro-timeline");
     var ml = 54, mr = 16, top = 6, titleH = 18, ph = 92, gap = 14, axisH = 34;
     var panels = [
-      { title: "Pace (min/km, faster is higher)", cls: "tl-pace", get: function (p) { return p[2] >= MIN_RUN_KMH ? 60 / p[2] : null; }, invert: true, fmt: function (v) { return RS.fmtPace(v); }, robust: true },
-      { title: "Heart rate (bpm)", cls: "tl-hr", get: function (p) { return p[1]; }, fmt: function (v) { return String(Math.round(v)); }, refs: [[0.8 * ref, "80 % HRmax"], [0.9 * ref, "90 % HRmax"]] },
+      { title: "Pace (min/km, faster is higher)", cls: "tl-pace", get: function (p) { return p[2] >= MIN_RUN_KMH ? 60 / p[2] : null; }, invert: true, fmt: function (v) { return RS.fmtPace(v); }, robust: true, avg: m && m.speed >= MIN_RUN_KMH ? 60 / m.speed : null },
+      { title: "Heart rate (bpm)", cls: "tl-hr", get: function (p) { return p[1]; }, fmt: function (v) { return String(Math.round(v)); }, refs: [[0.8 * ref, "80 % HRmax"], [0.9 * ref, "90 % HRmax"]], avg: m ? m.hrMean : null },
       { title: "Elevation (m)", cls: "tl-alt", get: function (p) { return p[3]; }, fmt: function (v) { return String(Math.round(v)); }, area: true, minSpan: 10 }
     ];
     var H = top + panels.length * (titleH + ph) + (panels.length - 1) * gap + axisH;
@@ -843,6 +856,10 @@
         svg.appendChild(svgEl("line", { x1: ml, x2: W - mr, y1: p.Y(r[0]), y2: p.Y(r[0]) }, "zone-ref"));
         svg.appendChild(svgText(W - mr - 2, p.Y(r[0]) - 3, r[1], "end", "halo"));
       });
+      if (p.avg !== null && p.avg !== undefined && p.avg >= yt.lo && p.avg <= yt.hi) {
+        svg.appendChild(svgEl("line", { x1: ml, x2: W - mr, y1: p.Y(p.avg), y2: p.Y(p.avg) }, "tl-avg"));
+        svg.appendChild(svgText(ml + 4, p.Y(p.avg) - 3, "run avg " + p.fmt(p.avg), "start", "halo"));
+      }
       var d = "", area = "", open = false, firstX = null, lastX = null;
       s.forEach(function (q) {
         var v = p.get(q);
@@ -915,12 +932,12 @@
       else if (e.key === "End") { e.preventDefault(); show(s.length - 1); }
     });
     var rows = [], nextT = t0;
-    s.forEach(function (q) {
+    raw.forEach(function (q) {
       if (q[0] + 1e-9 < nextT) return;
       rows.push([fmtClock(q[0] - t0), q[2] >= MIN_RUN_KMH ? RS.fmtPace(60 / q[2]) : "–", String(Math.round(q[1])), String(Math.round(q[3]))]);
       nextT = q[0] + 1;
     });
-    wrap.appendChild(el("p", "chart-note", "A gap in the pace line is a pause, a walk or a GPS dropout."));
+    wrap.appendChild(el("p", "chart-note", "The " + raw.length + " recorded samples are averaged into " + s.length + " time steps; the dashed line is the run average. A gap in the pace line is a pause, a walk or a GPS dropout. The table lists the raw samples."));
     wrap.appendChild(tableView(["Time", "Pace /km", "HR bpm", "Elevation m"], rows));
     return wrap;
   }
@@ -1035,7 +1052,7 @@
     DATA_END: DATA_END, WEEKS: WEEKS, FLAG_BPM: FLAG_BPM, GROUPS: GROUPS, GOALS: GOALS, STATUSES: STATUSES,
     END_DAY: END_DAY, WINDOW_START: WINDOW_START, PRO_REASONS: PRO_REASONS,
     athleteModel: athleteModel, buildModels: buildModels, filterModels: filterModels, groupSummary: groupSummary,
-    attentionList: attentionList, activityRows: activityRows, splitsOf: splitsOf, kmLevel: kmLevel, loadStatus: loadStatus,
+    attentionList: attentionList, activityRows: activityRows, splitsOf: splitsOf, binSeries: binSeries, kmLevel: kmLevel, loadStatus: loadStatus,
     route: route, reset: reset
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
