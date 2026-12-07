@@ -31,6 +31,7 @@
   function fmt0(v) { return String(Math.round(v)); }
   function signed(v, digits) { var s = digits ? v.toFixed(digits) : fmt0(v); return (v > 0 ? "+" : v < 0 ? "−" : "") + s.replace("-", ""); }
   function mean(a) { var s = 0; a.forEach(function (x) { s += x; }); return a.length ? s / a.length : null; }
+  function median(a) { var b = a.slice().sort(function (x, y) { return x - y; }), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
   function fmtDay(day) { return RS.fmtDay(day); }
   function fmtPace(minPerKm) { return RS.fmtPace(minPerKm); }
   function fmtMin(m) { return m >= 100 ? Math.round(m) + " min" : Math.round(m) + " min"; }
@@ -99,8 +100,66 @@
     athletes.forEach(function (a) { byUid[a.uid] = a; a.runs.forEach(function (r) { all.push(r); byId[r.id] = r; }); });
     var maxDay = Math.max.apply(null, all.map(function (r) { return r.day; })), latestWeek = RS.weekIndex(maxDay);
     if (maxDay < latestWeek * 7 + 3) latestWeek--;
-    athletes.forEach(function (a) { a.base = hrBaseline(a.runs.filter(function (r) { return r.week < latestWeek; })); });
+    athletes.forEach(function (a) { a.base = hrBaseline(a.runs.filter(function (r) { return r.week < latestWeek; })); flagRuns(a.runs); });
     return { athletes: athletes, byUid: byUid, runs: all, byId: byId, ts: ts, latestWeek: latestWeek };
+  }
+
+  // ---------- "Stands out": runs that differ from the athlete's OWN usual runs ----------
+  // Each run is compared with the same athlete's other runs (robust median / MAD, so the odd runs
+  // themselves do not shift the baseline). Thresholds were calibrated on the full dataset so that
+  // about 1 in 15 runs is flagged. A flag is a prompt to look, not a judgement or a diagnosis.
+  var ODD_MIN_RUNS = 10, ODD_Z = 4, ODD_HR_Z = 3, ODD_HR_BPM = 8;
+  var ODD = {
+    data:   { label: "Possible data error", note: "Recorded values outside a human running range (speed, heart rate or distance)." },
+    hrhigh: { label: "HR high for pace", note: "" },
+    hrlow:  { label: "HR low for pace", note: "" },
+    pace:   { label: "Unusual pace", note: "" },
+    length: { label: "Unusual length", note: "" }
+  };
+  function robust(vals, floor) {
+    var m = median(vals), dev = median(vals.map(function (v) { return Math.abs(v - m); }));
+    return { m: m, s: Math.max(1.4826 * dev, floor) };
+  }
+  function flagRuns(runs) {
+    runs.forEach(function (r) {
+      r.odd = [];
+      if (!(r.speed > 0) || r.speed > 25 || r.speed < 3 || r.dist < 0.5 ||
+          (r.hr !== null && (r.hr < 70 || r.hr > 215)) || (r.hrMax !== null && r.hrMax > 230)) r.odd.push({ key: "data", note: ODD.data.note });
+    });
+    var ok = runs.filter(function (r) { return !r.odd.length; });
+    if (ok.length < ODD_MIN_RUNS) return;
+    // Heart rate against the athlete's own HR-speed line.
+    var base = hrBaseline(ok);
+    if (base) {
+      var pts = ok.filter(function (r) { return r.hr !== null; });
+      pts.forEach(function (r) { r.hrResid = r.hr - base.at(r.speed); });
+      var R = robust(pts.map(function (r) { return r.hrResid; }), 2);
+      pts.forEach(function (r) {
+        var z = (r.hrResid - R.m) / R.s, bpm = Math.round(Math.abs(r.hrResid));
+        if (z >= ODD_HR_Z && r.hrResid >= ODD_HR_BPM) r.odd.push({ key: "hrhigh", note: "Average heart rate " + bpm + " bpm above what this athlete's other runs predict at this speed (fatigue, heat, illness or a sensor issue)." });
+        if (z <= -ODD_HR_Z && r.hrResid <= -ODD_HR_BPM) r.odd.push({ key: "hrlow", note: "Average heart rate " + bpm + " bpm below what this athlete's other runs predict at this speed (a fitness gain, or a sensor dropping out)." });
+      });
+    }
+    // Pace, distance and duration (distance and duration on a log scale: a run twice as long counts like one half as long).
+    var P = robust(ok.map(function (r) { return r.pace; }), 0.4);
+    var D = robust(ok.map(function (r) { return Math.log(r.dist); }), 0.15);
+    var U = robust(ok.map(function (r) { return Math.log(r.dur); }), 0.15);
+    ok.forEach(function (r) {
+      var zp = (r.pace - P.m) / P.s, zd = (Math.log(r.dist) - D.m) / D.s, zu = (Math.log(r.dur) - U.m) / U.s;
+      if (Math.abs(zp) >= ODD_Z) r.odd.push({ key: "pace", note: "Much " + (zp > 0 ? "slower" : "faster") + " than usual: " + fmtPace(r.pace) + "/km against a typical " + fmtPace(P.m) + "/km." });
+      if (Math.abs(zd) >= ODD_Z || Math.abs(zu) >= ODD_Z) {
+        var longer = (Math.abs(zd) >= Math.abs(zu) ? zd : zu) > 0;
+        r.odd.push({ key: "length", note: "Much " + (longer ? "longer" : "shorter") + " than usual: " + fmt1(r.dist) + " km in " + Math.round(r.dur) +
+          " min against a typical " + fmt1(Math.exp(D.m)) + " km in " + Math.round(Math.exp(U.m)) + " min." });
+      }
+    });
+  }
+  function oddChip(r) {
+    var why = r.odd.map(function (o) { return ODD[o.key].label; }).join(", ");
+    var t = el("span", "chip chip--odd", "Stands out");
+    t.title = "Stands out from this athlete's own runs: " + why;
+    t.tabIndex = 0; t.setAttribute("aria-label", t.title);
+    return t;
   }
 
   function totals(runs) {
@@ -161,27 +220,19 @@
   }
   function link(text, href, cls) { var a = el("a", cls || "link-arrow", text); a.href = href; return a; }
   function insight(text) { return el("p", "insight", text); }
-  function footNote() {
-    return el("p", "pro-foot", "Historical training explorer · Endomondo · The " + N_ATHLETES +
-      " supervised athletes are a fixed random sample of real runners from the dataset; the dataset has no coaches, groups or patients.");
-  }
 
-  function weekHero(d, athletes, eyebrow, title, sub) {
+  // Overview summary: the four headline figures of the latest complete week (dates in the first note).
+  function weekHero(d, athletes) {
     var hero = el("section", "pro-hero");
-    hero.appendChild(el("p", "eyebrow", eyebrow + " · " + weekRange(d.latestWeek)));
-    if (title) hero.appendChild(el("h2", "pro-hero__title", title + "."));
-    if (sub) hero.appendChild(el("p", "pro-hero__sub", sub));
     var runs = [];
     athletes.forEach(function (a) { runs = runs.concat(a.runs); });
-    var t = totals(inWeek(runs, d.latestWeek)), p = totals(inWeek(runs, d.latestWeek - 1));
-    var change = p.km > 0 ? (t.km / p.km - 1) * 100 : null;
+    var t = totals(inWeek(runs, d.latestWeek));
     var grid = el("div", "pro-hero__stats");
     append(grid, [
-      stat("Total distance", fmt1(t.km), "km", "Latest complete week"),
+      stat("Total distance", fmt1(t.km), "km", "Latest complete week · " + weekRange(d.latestWeek)),
       stat("Active athletes", t.active + " / " + athletes.length, "", "Recorded activity this week"),
       stat("Sessions", String(t.sessions), "", "Recorded workouts"),
-      title ? stat("Volume change", change === null ? "—" : signed(change, 1) + "%", "", "Versus previous week")
-            : stat("Training duration", fmt1(t.min / 60), "h", "Recorded exercise time")
+      stat("Training duration", fmt1(t.min / 60), "h", "Recorded exercise time")
     ]);
     hero.appendChild(grid);
     return hero;
@@ -257,8 +308,19 @@
   function renderOverview(box, d) {
     append(box, [crumbs([{ label: "Professional" }, { label: "Overview" }]),
       pageHead("Training overview", "A collective view of your athletes and their training.")]);
-    box.appendChild(weekHero(d, d.athletes, "Collective training / latest complete week"));
+    box.appendChild(weekHero(d, d.athletes));
 
+    // Headline findings first, right under the week summary; the cards below give the detail.
+    var aw = d.athletes.map(function (a) { return { a: a, w: athleteWeek(d, a) }; });
+    var to = card("Training observations");
+    var grow = aw.filter(function (x) { return x.w.runs; }).sort(function (p, q) { return (q.w.km - q.w.prevKm) - (p.w.km - p.w.prevKm); })[0];
+    var active = aw.filter(function (x) { return x.w.runs; }).length;
+    var texts = [active + " of " + d.athletes.length + " athletes recorded at least one run in the latest complete week (" + weekRange(d.latestWeek) + ")."];
+    if (grow && grow.w.km > grow.w.prevKm) texts.push(runnerName(grow.a.uid) + " has the largest increase in weekly distance: " + fmt1(grow.w.km) + " km, " + signed(grow.w.km - grow.w.prevKm, 1) + " km versus the week before.");
+    var idle = aw.filter(function (x) { return !x.w.runs; }).map(function (x) { return runnerName(x.a.uid); });
+    if (idle.length) texts.push("No run recorded this week: " + idle.join(", ") + ".");
+    texts.forEach(function (t) { to.appendChild(insight(t)); });
+    box.appendChild(to);
     var row = el("div", "ov-row ov-row--even");
     var wl = card("Overall training workload", "Weekly distance · Last " + WEEKS + " recorded weeks");
     wl.querySelector(".card__head").appendChild(el("span", "tag", "km"));
@@ -292,10 +354,8 @@
     var lead = sum.cont >= sum.stop ? "continuous runs, kept at an even pace" : "stop-and-go runs, broken up by slow stretches";
     bal.appendChild(insight("Most recorded distance in these weeks comes from " + lead + ". Run focus is the dataset's own k-means label per run, not an effort or intensity rating."));
     row.appendChild(bal);
-    box.appendChild(row);
 
     var obs = card("Athlete observations", "Patterns in the latest complete week to investigate, not diagnoses.");
-    var aw = d.athletes.map(function (a) { return { a: a, w: athleteWeek(d, a) }; });
     var groups = [
       ["Above own HR baseline", aw.filter(function (x) { return x.w.resid !== null && x.w.resid >= HR_FLAG_BPM; }),
         "Average heart rate ≥ " + HR_FLAG_BPM + " bpm above what their earlier runs predict at the same speed."],
@@ -312,27 +372,26 @@
       v.appendChild(document.createTextNode(String(g[1].length)));
       v.appendChild(el("small", "", g[1].length === 1 ? "athlete" : "athletes"));
       c.appendChild(v);
-      var who = el("p", "pro-obs__who");
-      if (g[1].length) g[1].forEach(function (x, i) { if (i) who.appendChild(document.createTextNode(", ")); who.appendChild(link(runnerName(x.a.uid), "#activities/" + x.a.uid, "")); });
-      else who.textContent = "None this week";
-      c.appendChild(who);
+      // Definition first, members after: every column reads label, count, meaning, then who.
       c.appendChild(el("p", "stat__note", g[2]));
+      if (g[1].length) {
+        var who = el("ul", "chips pro-obs__who");
+        who.setAttribute("aria-label", g[0] + ": athletes");
+        g[1].slice().sort(function (p, q) { return Number(p.a.uid) - Number(q.a.uid); }).forEach(function (x) {
+          var li = el("li"), a = link(String(x.a.uid), "#activities/" + x.a.uid, "chip pro-obs__chip");
+          a.title = "Open " + runnerName(x.a.uid) + "'s activities";
+          a.setAttribute("aria-label", runnerName(x.a.uid));
+          li.appendChild(a);
+          who.appendChild(li);
+        });
+        c.appendChild(who);
+      } else c.appendChild(el("p", "pro-obs__none", "None this week"));
       og.appendChild(c);
     });
     obs.appendChild(og);
     obs.appendChild(link("Explore athlete records ↗", "#athletes"));
     box.appendChild(obs);
-
-    var to = card("Training observations");
-    var grow = aw.filter(function (x) { return x.w.runs; }).sort(function (p, q) { return (q.w.km - q.w.prevKm) - (p.w.km - p.w.prevKm); })[0];
-    var active = aw.filter(function (x) { return x.w.runs; }).length;
-    var texts = [active + " of " + d.athletes.length + " athletes recorded at least one run in the latest complete week (" + weekRange(d.latestWeek) + ")."];
-    if (grow && grow.w.km > grow.w.prevKm) texts.push(runnerName(grow.a.uid) + " has the largest increase in weekly distance: " + fmt1(grow.w.km) + " km, " + signed(grow.w.km - grow.w.prevKm, 1) + " km versus the week before.");
-    var idle = aw.filter(function (x) { return !x.w.runs; }).map(function (x) { return runnerName(x.a.uid); });
-    if (idle.length) texts.push("No run recorded this week: " + idle.join(", ") + ".");
-    texts.forEach(function (t) { to.appendChild(insight(t)); });
-    box.appendChild(to);
-    box.appendChild(footNote());
+    box.appendChild(row); // workload + balance after the athlete observations
 
     var draw = function () { chartBox.textContent = ""; chartBox.appendChild(workloadChart(weeks, chartBox.clientWidth || 520)); };
     draw();
@@ -344,8 +403,6 @@
   function renderAthletes(box, d) {
     append(box, [crumbs([{ label: "Professional", href: "#dashboard" }, { label: "Athletes" }]),
       pageHead("Your athletes", "The athletes you supervise. Select one to review their activities.")]);
-    box.appendChild(weekHero(d, d.athletes, "Supervised athletes / latest complete week", d.athletes.length + " athletes",
-      "A random sample of runners from the Endomondo dataset"));
 
     var c = card("Athlete directory", "Latest-week figures per athlete; choose an athlete to see all their runs.");
     var bar = el("div", "pro-filters");
@@ -361,7 +418,6 @@
     c.appendChild(tableBox);
     box.appendChild(c);
     box.appendChild(el("p", "pro-foot", "Running pattern is the dataset's k-means label per athlete. Training goals and athlete status are not in the dataset and are left out."));
-    box.appendChild(footNote());
 
     var rows = d.athletes.map(function (a) { return { a: a, w: athleteWeek(d, a) }; });
     function draw() {
@@ -416,7 +472,7 @@
     return t;
   }
 
-  var actState = { q: "", focus: "", dist: "", dur: "", trace: "", sort: "newest", shown: PAGE_SIZE };
+  var actState = { q: "", focus: "", dist: "", dur: "", trace: "", odd: "", sort: "newest", shown: PAGE_SIZE };
 
   function renderActivities(box, d, uid) {
     var a = uid ? d.byUid[uid] : null;
@@ -452,8 +508,6 @@
       };
       drawReg();
       onResize = drawReg;
-    } else {
-      box.appendChild(weekHero(d, d.athletes, "Supervised athletes / latest complete week", d.athletes.length + " athletes"));
     }
 
     var c = card("Activity history", "Search, filter and inspect individual sessions.");
@@ -469,7 +523,9 @@
     var dist = select("Distance", [["", "Any"], ["0-5", "Under 5 km"], ["5-10", "5 – 10 km"], ["10-999", "Over 10 km"]], actState.dist);
     var dur = select("Duration", [["", "Any"], ["0-30", "Under 30 min"], ["30-60", "30 – 60 min"], ["60-9999", "Over 60 min"]], actState.dur);
     var trace = select("Heart-rate trace", [["", "Any"], ["1", "With trace"]], actState.trace);
-    append(bar2, [who.wrap, focus.wrap, dist.wrap, dur.wrap, trace.wrap]);
+    var odd = select("Compared with own runs", [["", "All runs"], ["any", "Stands out"], ["typical", "Typical only"],
+      ["hrhigh", ODD.hrhigh.label], ["hrlow", ODD.hrlow.label], ["pace", ODD.pace.label], ["length", ODD.length.label], ["data", ODD.data.label]], actState.odd);
+    append(bar2, [who.wrap, focus.wrap, dist.wrap, dur.wrap, trace.wrap, odd.wrap]);
     append(c, [bar, bar2]);
     var count = el("p", "activity-count");
     c.appendChild(count);
@@ -480,7 +536,6 @@
     c.appendChild(more);
     box.appendChild(c);
     box.appendChild(el("p", "pro-foot", "Run focus is the dataset's k-means label per run. Only some runs have a recorded heart-rate trace; those open with the full session timeline."));
-    box.appendChild(footNote());
 
     var source = a ? a.runs : d.runs;
     function inRange(v, r) { if (!r) return true; var p = r.split("-"); return v >= +p[0] && v < +p[1]; }
@@ -489,13 +544,20 @@
       s = s.toLowerCase();
       return r.id.indexOf(s) !== -1 || r.date.indexOf(s) !== -1 || fmtDay(r.day).toLowerCase().indexOf(s) !== -1;
     }
+    function oddMatch(r, f) {
+      var n = r.odd ? r.odd.length : 0;
+      if (!f) return true;
+      if (f === "any") return n > 0;
+      if (f === "typical") return n === 0;
+      return n > 0 && r.odd.some(function (o) { return o.key === f; });
+    }
     function draw(resetPage) {
       if (resetPage) actState.shown = PAGE_SIZE;
       actState.q = q.value.trim(); actState.sort = sort.sel.value; actState.focus = focus.sel.value;
-      actState.dist = dist.sel.value; actState.dur = dur.sel.value; actState.trace = trace.sel.value;
+      actState.dist = dist.sel.value; actState.dur = dur.sel.value; actState.trace = trace.sel.value; actState.odd = odd.sel.value;
       var list = source.filter(function (r) {
         return matches(r, actState.q) && (!actState.focus || r.focus === actState.focus) && inRange(r.dist, actState.dist) &&
-          inRange(r.dur, actState.dur) && (!actState.trace || r.trace);
+          inRange(r.dur, actState.dur) && (!actState.trace || r.trace) && oddMatch(r, actState.odd);
       });
       var by = {
         newest: function (p, q) { return q.day - p.day || +q.id - +p.id; }, oldest: function (p, q) { return p.day - q.day || +p.id - +q.id; },
@@ -503,7 +565,10 @@
         hr: function (p, q) { return (q.hr || 0) - (p.hr || 0); }
       }[actState.sort];
       list.sort(by);
-      count.textContent = list.length + (list.length === 1 ? " session" : " sessions") + (list.length > actState.shown ? " · showing the first " + actState.shown : "");
+      var nOdd = list.filter(function (r) { return r.odd && r.odd.length; }).length;
+      count.textContent = list.length + (list.length === 1 ? " session" : " sessions") +
+        (actState.odd !== "typical" && nOdd ? " · " + nOdd + " stand" + (nOdd === 1 ? "s" : "") + " out" : "") +
+        (list.length > actState.shown ? " · showing the first " + actState.shown : "");
       tableBox.textContent = "";
       more.hidden = list.length <= actState.shown;
       if (!list.length) { tableBox.appendChild(el("p", "pro-empty", "No sessions match these filters.")); return; }
@@ -512,14 +577,16 @@
       tableBox.appendChild(table(head, numeric, list.slice(0, actState.shown).map(function (r) {
         var dateCell = el("span", "", fmtDay(r.day));
         if (r.trace) dateCell.appendChild(el("span", "pro-trace", "trace"));
-        var row = [dateCell, A.runTags(r), fmt1(r.dist) + " km", fmtMin(r.dur), r.pace ? fmtPace(r.pace) + "/km" : "—",
+        var tags = A.runTags(r);
+        if (r.odd && r.odd.length) tags.appendChild(oddChip(r));
+        var row = [dateCell, tags, fmt1(r.dist) + " km", fmtMin(r.dur), r.pace ? fmtPace(r.pace) + "/km" : "—",
           r.hr === null ? "—" : fmt0(r.hr) + " bpm", r.ascent === null ? "—" : fmt0(r.ascent) + " m", link("Details ↗", "#activity/" + r.id)];
         if (!a) row.unshift(link(runnerName(r.uid), "#activities/" + r.uid, ""));
         return row;
       })));
     }
     q.addEventListener("input", function () { draw(true); });
-    [sort, focus, dist, dur, trace].forEach(function (s) { s.sel.addEventListener("change", function () { draw(true); }); });
+    [sort, focus, dist, dur, trace, odd].forEach(function (s) { s.sel.addEventListener("change", function () { draw(true); }); });
     who.sel.addEventListener("change", function () { location.hash = who.sel.value ? "#activities/" + who.sel.value : "#activities"; });
     more.addEventListener("click", function () { actState.shown += PAGE_SIZE; draw(false); });
     draw(false);
@@ -536,9 +603,22 @@
     append(box, [crumbs([{ label: "Professional", href: "#dashboard" }, { label: "Activities", href: "#activities" },
       { label: runnerName(r.uid), href: "#activities/" + r.uid }, { label: "Activity details" }]),
       pageHead("Activity analysis", fmtDay(r.day) + " · " + runnerName(r.uid) + " · Workout " + r.id, { label: "Athlete activities", href: "#activities/" + r.uid })]);
+    if (r.odd && r.odd.length) {
+      var why = card("Why this run stands out", "Compared with " + runnerName(r.uid) + "'s own runs. A prompt to look closer, not a diagnosis.", "pro-odd");
+      var ul = el("ul", "pro-odd__list");
+      r.odd.forEach(function (o) {
+        var li = el("li");
+        append(li, [el("b", "", ODD[o.key].label), el("p", "", o.note)]);
+        ul.appendChild(li);
+      });
+      why.appendChild(ul);
+      var others = link("Other runs that stand out ↗", "#activities/" + r.uid);
+      others.addEventListener("click", function () { actState.odd = "any"; actState.shown = PAGE_SIZE; });
+      why.appendChild(others);
+      box.appendChild(why);
+    }
     onResize = A.render(box, { run: r, runs: a.runs, series: d.ts[r.id], mode: "pro", name: runnerName(r.uid),
       detailHref: function (id) { return "#activity/" + id; }, allHref: "#activities/" + r.uid, allLabel: "View all activities of " + runnerName(r.uid) });
-    box.appendChild(footNote());
   }
 
   var onResize = null, resizeTimer = null, lastHash = null;

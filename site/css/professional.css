@@ -55,8 +55,12 @@
 /* Athlete observations */
 .pro-obs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--grid-gap); margin: 16px 0 18px; }
 .pro-obs__item { display: flex; flex-direction: column; min-width: 0; }
-.pro-obs__who { margin: 4px 0 0; font-size: var(--font-size-small); color: var(--text-secondary); }
 .pro-obs__item .stat__note { margin-top: 4px; }
+.pro-obs__who { list-style: none; margin: 12px 0 0; padding: 0; gap: 6px; }
+.pro-obs__chip { padding: 5px 9px; background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums; text-decoration: none; transition: background .15s, color .15s; }
+.pro-obs__chip:hover { background: var(--accent); color: #fff; }
+.pro-obs__chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pro-obs__none { margin: 12px 0 0; font-size: var(--font-size-small); color: var(--text-secondary); }
 
 /* Filters + tables */
 .pro-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); margin-top: 16px; }
@@ -69,6 +73,13 @@
 .pro-table .link-arrow { white-space: nowrap; }
 .pro-athlete { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
 .pro-badge { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--grad-avatar); color: var(--accent); font-size: var(--font-size-meta); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* "Stands out" label: a run that differs from the athlete's own usual runs (soft rose, like other flags) */
+.chip--odd { background: var(--rose-050); color: var(--rose-700); cursor: help; }
+.pro-odd { border-left: 3px solid var(--rose-700); }
+.pro-odd__list { list-style: none; margin: 14px 0 14px; padding: 0; display: grid; gap: 10px; }
+.pro-odd__list li { padding: 10px 12px; border-radius: var(--radius-chip); background: var(--rose-050); }
+.pro-odd__list b { font-size: var(--font-size-small); color: var(--rose-700); }
+.pro-odd__list p { margin: 3px 0 0; font-size: var(--font-size-small); line-height: 1.5; color: var(--text-body); }
 .pro-trace { margin-left: 6px; padding: 1px 6px; border-radius: var(--radius-pill); background: var(--lav-100); color: var(--lav-700); font-size: 10px; font-weight: 600; }
 .pro-more { margin-top: var(--space-3); }
 .pro-empty { margin: var(--space-3) 0 0; font-size: var(--font-size-small); color: var(--text-secondary); }

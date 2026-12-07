@@ -279,9 +279,9 @@ check("Triples: emitted predicates/individuals all exist in site/ontology.ttl; K
 check("Wording: Beginner plain vs Expert compact; same runner, different text", () => {
   const b = RS.kpiCards(ctx, "Beginner"), e = RS.kpiCards(ctx, "Expert");
   assert.deepStrictEqual(b, [], "Basic view has no KPI cards");
-  assert.deepStrictEqual(e.map(c => c.id), ["training_intensity_distribution", "cardiovascular_cost",
+  assert.deepStrictEqual(e.map(c => c.id), ["cardiovascular_cost", "training_intensity_distribution",
     "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
-  assert.ok(/^TID /.test(e[0].lines[0]));
+  assert.ok(/^TID /.test(e.find(c => c.id === "training_intensity_distribution").lines[0]));
 });
 
 check("Run summary: run focus from the run_focus column, no workout type", () => {
@@ -291,30 +291,32 @@ check("Run summary: run focus from the run_focus column, no workout type", () =>
   const t = RS.rowToTriples(row);
   assert.strictEqual(t.find(x => x.p === "rdf:type").o, "endo:RunningWorkout");
   assert.strictEqual(t.find(x => x.p === "runFocus").o, "endo:StopAndGo");
-  assert.ok(/^StopAndGo 10 km \/ 52 min; HR mean 169/.test(RS.buildSummary(t, "Expert")));
+  assert.ok(/^You ran 10 km in 52 minutes\. Your heart rate stayed around 169 /.test(RS.buildSummary(t, "Beginner")));
   assert.ok(/stop-and-go run/.test(RS.buildSummary(t, "Beginner")));
+  assert.strictEqual(RS.buildSummary(t, "Expert"), RS.buildSummary(t, "Beginner"), "both modes share the plain last-run sentence");
   assert.strictEqual(RS.runInfo(t).label, "stop-and-go");
   const idx = RS.buildIndex(rows.filter(r => r.user_id === UID));
   assert.strictEqual(RS.searchIndex(idx, "stop-and-go", 50).total, 7); // 7 of the 22 runs are stop-and-go
 });
 
 check("Visual data: stats/zones/bars match the KPI values", () => {
-  const e = RS.kpiCards(ctx, "Expert");
-  const z = e[0].zones;
-  assert.deepStrictEqual(z.map(r => r.label), ["All 10 runs", "Time-series (1 run)", "Summary estimate (9 runs)"]);
-  z.forEach(r => near(r.low + r.mod + r.high, 1, 1e-9));
-  near(z[1].low, rawZones[SERIES_ID].low, 1e-9);
-  const cl = e[1].costLine.points;
+  const e = RS.kpiCards(ctx, "Expert"), by = id => e.find(c => c.id === id);
+  // TID: the three zone stats add up to 100 % (whole percents) and the card carries the weekly chart.
+  const tidK = by("training_intensity_distribution");
+  assert.strictEqual(tidK.stats.length, 3);
+  near(tidK.stats.reduce((a, st) => a + parseFloat(st.value), 0), 100, 1.01);
+  assert.strictEqual(tidK.weekZones.weeks.length, 8);
+  const cost = by("cardiovascular_cost"), cl = cost.costLine.points;
   assert.ok(cl.length >= 3 && cl.length <= 12, "cost line: up to 12 recent runs");
   near(cl[cl.length - 1].value, 167.25 * 60 / 11.22, 1e-9); // chronological: latest run last
-  assert.ok(e[1].costLine.median > 0);
-  const p = e[2].bars.items;
+  assert.ok(cost.costLine.median > 0);
+  const p = by("periodized_load_progression").bars.items;
   assert.deepStrictEqual(p.map(i => i.label), WEEKS8.map(l => l.slice(5)));
   const clsOf = st => st === "balanced" ? "good" : st === "n/a" ? "mute" : st === "high" ? "bad" : "warn";
   assert.deepStrictEqual(p.map(i => i.cls), STATUS8.map(clsOf));
   assert.deepStrictEqual(STATUS8, ["n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "high", "high"]); // two runs after 16 months off
-  assert.strictEqual(e[3].bars.items.filter(i => i.cls === "bad").length, FLAGGED.length);
-  assert.ok(e.slice(0, 4).every(c => c.collapse === 1 && c.stats.length >= 2));
+  assert.strictEqual(by("physiological_strain_and_fatigue_indicators").bars.items.filter(i => i.cls === "bad").length, FLAGGED.length);
+  assert.ok(e.slice(0, 4).every(c => c.collapse <= 1 && c.stats.length >= 2));
 });
 
 check("Chart 4 data: weekly zone shares (minute-weighted) + zone source per ISO week", () => {
@@ -330,7 +332,7 @@ check("Chart 4 data: weekly zone shares (minute-weighted) + zone source per ISO 
   });
   near(wz.target, 0.8, 1e-12);
   const card = RS.kpiCards(ctx, "Expert").find(c => c.id === "training_intensity_distribution");
-  assert.ok(card.wide && card.weekZones.weeks.length === 8);
+  assert.ok(!card.wide && card.weekZones.weeks.length === 8, "TID sits beside the cost card, 50/50");
 });
 
 check("Chart 6 data: every run a point; latest 6 judged against the earlier-run line", () => {
@@ -431,6 +433,7 @@ function clickMode(env, mode) {
 // All elements below a node (document order) with a given tag / class.
 function findAll(node, pred, out) { out = out || []; node.children.forEach(c => { if (pred(c)) out.push(c); findAll(c, pred, out); }); return out; }
 const liTexts = card => findAll(card, e => e.tag === "li").map(li => li.textContent);
+const kpiCard = (env, id) => env.dom.byId["kpi-cards"].children.find(c => c.dataset.kpi === id);
 const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].children : []).map(c => c.dataset.kpi); // Basic view draws no cards
 
 check("Interval tag data: workouts.csv 'interval' column is 0/1 and matches Analysis/labeling_interval/RunTags.csv", () => {
@@ -489,44 +492,46 @@ check("Interval tag data: workouts.csv 'interval' column is 0/1 and matches Anal
   clickMode(env, "Expert");
   await settle(600);
   check("toggle to Expert re-renders: 4 expert KPI cards, timeseries fetched, same runner", () => {
-    assert.deepStrictEqual(cardIds(env), ["training_intensity_distribution", "cardiovascular_cost",
+    assert.deepStrictEqual(cardIds(env), ["cardiovascular_cost", "training_intensity_distribution",
       "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
     assert.ok(env.fetchLog.some(u => /timeseries/.test(u)));
     assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777") === 0);
-    const tid = liTexts(env.dom.byId["kpi-cards"].children[0]);
+    const tid = liTexts(kpiCard(env, "training_intensity_distribution"));
     assert.ok(/Source time-series: 1 run/.test(tid[1]), tid[1]);
   });
 
-  check("Advanced overview: no Basic cards; efficiency comparison, load calendar, run focus beside it", () => {
+  check("Advanced overview: no Basic cards; efficiency comparison, no calendar, run-focus or weekly-km cards", () => {
     const byId = env.dom.byId;
     assert.strictEqual(byId["weekly-km-card"].hidden, true, "weekly km is Basic-only");
     assert.strictEqual(byId["mix-row"].hidden, true, "run focus moved next to the calendar");
     const cmp = byId["last-run-compare"];
     assert.strictEqual(cmp.hidden, false);
     assert.ok(/Compared with your averages/.test(cmp.textContent), cmp.textContent.slice(0, 80));
-    assert.ok(/Beats \/ km/.test(cmp.textContent) && /Time in heart rate zones/.test(cmp.textContent));
+    assert.ok(/Beats \/ km/.test(cmp.textContent) && /Climb \/ km/.test(cmp.textContent));
+    assert.strictEqual(byId["basic-zones"].hidden, true, "the zone bar is Basic-only");
     assert.ok(!/weekly average/.test(cmp.textContent), "no Basic weekly-average rows");
-    assert.ok(/Training load calendar/.test(byId["streak-card"].textContent));
-    assert.ok(/Beats \/ km/.test(byId["last-run-stats"].textContent), "Advanced last-run figures");
+    assert.strictEqual(byId["calendar-row"].hidden, true, "Advanced has no calendar / weekly-km row");
+    assert.strictEqual(byId["streak-card"].hidden, true);
+    assert.strictEqual(byId["last-run-stats"].hidden, true, "Advanced shows the comparison instead of the figures row");
   });
 
-  check("rendered Expert cards: stat chips, 3-segment zone bars, bar rows with widths, details block", () => {
-    const cards = env.dom.byId["kpi-cards"].children, has = (n, c) => findAll(n, e => (e.className || "").split(" ").indexOf(c) >= 0);
-    assert.strictEqual(has(cards[0], "kpi-stat").length, 3);
-    const bars = has(cards[0], "zonebar");
-    assert.strictEqual(bars.length, 3);
-    bars.forEach(b => { assert.strictEqual(b.children.length, 3); near(b.children.reduce((a, s) => a + parseFloat(s.style.width), 0), 100, 1e-6); });
-    const costDots = findAll(cards[1], e => /(^| )dot( |$)/.test((e.getAttribute && e.getAttribute("class")) || "")); assert.ok(costDots.length >= 3 && costDots.length <= 12, "cost line: one dot per recent run");
-    assert.ok(/beats ?\/ ?km/i.test(cards[1].textContent), cards[1].textContent.slice(0, 120));
-    has(cards[2], "bar-fill").forEach(f => assert.ok(parseFloat(f.style.width) >= 0 && parseFloat(f.style.width) <= 100));
-    assert.strictEqual(findAll(cards[3], e => e.tag === "details" && e.className !== "chart-table").length, 1); // + the chart's own "Table view"
-    assert.strictEqual(findAll(cards[3], e => e.tag === "li").filter(li => /FLAG/.test(li.textContent)).length, FLAGGED.length); // none flagged
+  check("rendered Expert cards: stat chips, weekly zone chart, bar rows with widths, details block", () => {
+    const has = (n, c) => findAll(n, e => (e.className || "").split(" ").indexOf(c) >= 0);
+    const tidC = kpiCard(env, "training_intensity_distribution"), costC = kpiCard(env, "cardiovascular_cost"),
+      loadC = kpiCard(env, "periodized_load_progression"), strainC = kpiCard(env, "physiological_strain_and_fatigue_indicators");
+    assert.strictEqual(has(tidC, "kpi-stat").length, 3);
+    assert.strictEqual(has(tidC, "zonebar").length, 0, "weekly chart replaced the per-source zone bars");
+    const costDots = findAll(costC, e => /(^| )dot( |$)/.test((e.getAttribute && e.getAttribute("class")) || "")); assert.ok(costDots.length >= 3 && costDots.length <= 12, "cost line: one dot per recent run");
+    assert.ok(/beats ?\/ ?km/i.test(costC.textContent), costC.textContent.slice(0, 120));
+    has(loadC, "bar-fill").forEach(f => assert.ok(parseFloat(f.style.width) >= 0 && parseFloat(f.style.width) <= 100));
+    assert.strictEqual(findAll(strainC, e => e.tag === "details" && e.className !== "chart-table").length, 1); // + the chart's own "Table view"
+    assert.strictEqual(findAll(strainC, e => e.tag === "li").filter(li => /FLAG/.test(li.textContent)).length, FLAGGED.length); // none flagged
   });
 
   check("rendered charts: weekly zone columns + 80 % line, scatter with one dot per run, tooltips, table views", () => {
     const cards = env.dom.byId["kpi-cards"].children, cls = (n, c) => findAll(n, e => (e.getAttribute && (e.getAttribute("class") || "").split(" ").indexOf(c) >= 0) || (e.className || "").split(" ").indexOf(c) >= 0);
-    const tid = cards[0], strain = cards[3];
-    assert.ok(/kpi-card--wide/.test(tid.className) && /kpi-card--wide/.test(strain.className));
+    const tid = kpiCard(env, "training_intensity_distribution"), strain = kpiCard(env, "physiological_strain_and_fatigue_indicators");
+    assert.ok(!/kpi-card--wide/.test(tid.className) && /kpi-card--wide/.test(strain.className), "TID half width, strain full width");
     assert.strictEqual(findAll(tid, e => e.tag === "svg").length, 1);
     assert.strictEqual(cls(tid, "ref").length, 1, "one 80 % reference line");
     assert.strictEqual(cls(tid, "hit").length, 2, "one hover target per active week");
@@ -547,7 +552,7 @@ check("Interval tag data: workouts.csv 'interval' column is 0/1 and matches Anal
   check("'Why this?' button on every card opens the reasoning dialog with sources", () => {
     const cards = env.dom.byId["kpi-cards"].children;
     cards.forEach(c => assert.strictEqual(findAll(c, e => e.className === "btn-why").length, 1, c.dataset.kpi));
-    findAll(cards[0], e => e.className === "btn-why")[0].click();
+    findAll(kpiCard(env, "training_intensity_distribution"), e => e.className === "btn-why")[0].click();
     const dlg = env.dom.byId["why-dialog"], body = env.dom.byId["why-body"];
     assert.strictEqual(dlg.getAttribute("open"), "");
     assert.ok(/Seiler \(2010\)/.test(body.textContent) && /Kenneally/.test(body.textContent));
@@ -561,7 +566,9 @@ check("Interval tag data: workouts.csv 'interval' column is 0/1 and matches Anal
     assert.deepStrictEqual(cardIds(env), []);
     assert.strictEqual(env.dom.byId["weekly-km-card"].hidden, false);
     assert.strictEqual(env.dom.byId["mix-row"].hidden, false);
-    assert.ok(/Compared with your weekly averages/.test(env.dom.byId["last-run-compare"].textContent));
+    assert.strictEqual(env.dom.byId["last-run-compare"].hidden, true, "Advanced comparison gone");
+    assert.strictEqual(env.dom.byId["basic-zones"].hidden, false);
+    assert.ok(/This run/.test(env.dom.byId["basic-zones"].textContent) && /Your average/.test(env.dom.byId["basic-zones"].textContent));
     assert.ok(/Run calendar/.test(env.dom.byId["streak-card"].textContent));
   });
 
@@ -595,7 +602,7 @@ check("Interval tag data: workouts.csv 'interval' column is 0/1 and matches Anal
   const adv = bootDashboard({ runtracker_session: JSON.stringify({ role: "Advanced runner" }) });
   await settle(900);
   check("Advanced runner starts in Expert mode: expert cards for the history runner", () => {
-    assert.deepStrictEqual(cardIds(adv), ["training_intensity_distribution", "cardiovascular_cost",
+    assert.deepStrictEqual(cardIds(adv), ["cardiovascular_cost", "training_intensity_distribution",
       "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
   });
 
