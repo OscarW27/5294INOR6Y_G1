@@ -1,11 +1,6 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="19" height="19" viewBox="0 0 19 19" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Icon" clip-path="url(#clip0_0_6)">
-<path id="Vector" d="M11.875 9.5C11.875 10.8117 10.8117 11.875 9.5 11.875C8.18832 11.875 7.125 10.8117 7.125 9.5C7.125 8.18832 8.18832 7.125 9.5 7.125C10.8117 7.125 11.875 8.18832 11.875 9.5Z" stroke-width="1.34583" stroke-linecap="round" stroke-linejoin="round" stroke="#686B77"/>
-<path id="Vector_2" d="M9.5 1.58333V3.95833M9.5 15.0417V17.4167M1.58333 9.5H3.95833M15.0417 9.5H17.4167M3.95833 3.95833L5.54167 5.54167M13.4583 13.4583L15.0417 15.0417M3.95833 15.0417L5.54167 13.4583M13.4583 5.54167L15.0417 3.95833" stroke-width="1.34583" stroke-linecap="round" stroke-linejoin="round" stroke="#686B77"/>
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: block;">
+<g stroke="#686B77" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+<circle cx="12" cy="12" r="3"/>
 </g>
-<defs>
-<clipPath id="clip0_0_6">
-<rect width="19" height="19" fill="white"/>
-</clipPath>
-</defs>
 </svg>

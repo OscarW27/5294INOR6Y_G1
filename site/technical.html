@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
 <link rel="stylesheet" href="css/tokens.css?v=20261130b">
-<link rel="stylesheet" href="css/components.css?v=20261207b">
+<link rel="stylesheet" href="css/components.css?v=20261207d">
 <link rel="stylesheet" href="css/pages.css?v=20261207a">
 </head>
 <body>
@@ -24,84 +24,67 @@
 
     <section class="hero">
       <img class="hero__orb" src="img/orb-hero.svg" width="150" height="150" alt="">
-      <p class="eyebrow">Trust &amp; transparency / 02</p>
       <h1>Behind every running insight<span class="dot">.</span></h1>
       <p>Explore the information architecture, data processing, classification methods and research behind Tempo.</p>
     </section>
 
-    <section class="card" style="margin-top: 20px">
-      <h2 class="card__title">From measurements to meaning</h2>
-      <p class="card__sub">How the project turns historical running records into information you can explore.</p>
-      <div class="steps">
-        <div class="step"><small>01</small><b>Dataset</b><span>Historical Endomondo measurements</span></div>
-        <div class="step"><small>02</small><b>Organisation</b><span>Structured records and a domain ontology</span></div>
-        <div class="step"><small>03</small><b>Analysis</b><span>Workout clustering and calculated metrics</span></div>
-        <div class="step"><small>04</small><b>Experience</b><span>Summaries, filters and discovery</span></div>
-      </div>
-    </section>
+    <h2 class="section-title">Documentation</h2>
+    <nav class="link-grid" aria-label="Documentation">
+      <a class="card link-card" href="ontology.html">
+        <span class="tile-icon"><img src="img/tile-layout.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Domain ontology</b><small>Concepts and relationships</small></span>
+        <span class="link-card__arrow" aria-hidden="true">→</span>
+      </a>
+      <a class="card link-card" href="ontology.html?viewer">
+        <span class="tile-icon"><img src="img/tile-profile.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Ontology viewer</b><small>Visual graph of the ontology</small></span>
+        <span class="link-card__arrow" aria-hidden="true">→</span>
+      </a>
+      <a class="card link-card" href="data-dictionary.html">
+        <span class="tile-icon"><img src="img/tile-activity.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Data dictionary</b><small>Every field, type and unit</small></span>
+        <span class="link-card__arrow" aria-hidden="true">→</span>
+      </a>
+      <a class="card link-card" href="design.html">
+        <span class="tile-icon"><img src="img/tile-settings.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Design system</b><small>Colours, type and components</small></span>
+        <span class="link-card__arrow" aria-hidden="true">→</span>
+      </a>
+      <a class="card link-card" href="sources.bib">
+        <span class="tile-icon"><img src="img/tile-search.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Scientific sources</b><small>BibTeX behind “Why this?”</small></span>
+        <span class="link-card__arrow" aria-hidden="true">→</span>
+      </a>
+    </nav>
 
-    <h2 class="section-title">Technical resources</h2>
-    <div class="tile-grid">
-      <article class="card tile-card">
-        <span class="tile-icon"><img src="img/tile-layout.svg" width="22" height="22" alt=""></span>
-        <h2>Domain ontology</h2>
-        <p>The concepts and relationships used to organise workouts, athletes and measurements.</p>
-        <div class="tile-links"><a href="ontology.html">Ontology documentation ↗</a></div>
-      </article>
-      <article class="card tile-card">
-        <span class="tile-icon"><img src="img/tile-profile.svg" width="22" height="22" alt=""></span>
-        <h2>Ontology viewer</h2>
-        <p>Inspect the domain structure visually and see how related concepts are connected.</p>
-        <div class="tile-links"><a href="ontology.html?viewer">Open ontology viewer ↗</a></div>
-      </article>
-      <article class="card tile-card">
-        <span class="tile-icon"><img src="img/tile-activity.svg" width="22" height="22" alt=""></span>
-        <h2>Data dictionary</h2>
-        <p>Every athlete, run and time-series field in the dataset, with its type, unit, allowed values and ontology term.</p>
-        <div class="tile-links"><a href="data-dictionary.html">Open the data dictionary ↗</a></div>
-      </article>
-      <article class="card tile-card">
-        <span class="tile-icon"><img src="img/tile-settings.svg" width="22" height="22" alt=""></span>
-        <h2>Design system</h2>
-        <p>Tempo's own visual language: colours, type, components, charts and interaction principles.</p>
-        <div class="tile-links"><a href="design.html">Explore the design system ↗</a></div>
-      </article>
-      <article class="card tile-card">
-        <span class="tile-icon"><img src="img/tile-search.svg" width="22" height="22" alt=""></span>
-        <h2>Scientific sources</h2>
-        <p>The research behind the training indicators. Every “Why this?” button on the overview cites these sources.</p>
-        <div class="tile-links"><a href="sources.bib">Project sources (BibTeX) ↗</a></div>
-      </article>
-      <article class="card tile-card">
-        <span class="tile-icon"><img src="img/tile-activity.svg" width="22" height="22" alt=""></span>
-        <h2>Data &amp; processing</h2>
-        <p>Historical speed, heart rate, altitude and time measurements. Derived metrics (pace, beats per km, heart-rate zones) depend on which measurements a run has: most runs keep only summary values, 120 keep the full time series.</p>
-        <div class="tile-links"><a href="https://cseweb.ucsd.edu/~jmcauley/datasets/fitrec.html" target="_blank" rel="noopener">Dataset ↗</a><a href="https://github.com/OscarW27/5294INOR6Y_G1/blob/main/scripts/build_site_data.py" target="_blank" rel="noopener">Processing script ↗</a></div>
-      </article>
-      <article class="card tile-card">
-        <span class="tile-icon"><img src="img/tile-spark.svg" width="22" height="22" alt=""></span>
-        <h2>Machine learning</h2>
-        <p>K-means clustering gives every run a run focus (continuous or stop-and-go) and every athlete a running pattern. The heart-rate baseline is a least-squares line of heart rate against speed, fitted on each athlete's own runs.</p>
-        <div class="tile-links"><a href="https://github.com/OscarW27/5294INOR6Y_G1/blob/main/Analysis/analysis/RunFocus.ipynb" target="_blank" rel="noopener">Run focus notebook ↗</a><a href="https://github.com/OscarW27/5294INOR6Y_G1/blob/main/site/summary.js" target="_blank" rel="noopener">Summary implementation ↗</a></div>
-      </article>
-    </div>
+    <h2 class="section-title">Code &amp; data <small>External</small></h2>
+    <nav class="link-grid" aria-label="Code and data">
+      <a class="card link-card" href="https://cseweb.ucsd.edu/~jmcauley/datasets/fitrec.html" target="_blank" rel="noopener">
+        <span class="tile-icon"><img src="img/tile-activity.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Dataset</b><small>Endomondo FitRec data</small></span>
+        <span class="link-card__arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="card link-card" href="https://github.com/OscarW27/5294INOR6Y_G1/blob/main/scripts/build_site_data.py" target="_blank" rel="noopener">
+        <span class="tile-icon"><img src="img/tile-layout.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Processing script</b><small>build_site_data.py</small></span>
+        <span class="link-card__arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="card link-card" href="https://github.com/OscarW27/5294INOR6Y_G1/blob/main/Analysis/analysis/RunFocus.ipynb" target="_blank" rel="noopener">
+        <span class="tile-icon"><img src="img/tile-spark.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Run focus notebook</b><small>K-means run classification</small></span>
+        <span class="link-card__arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="card link-card" href="https://github.com/OscarW27/5294INOR6Y_G1/blob/main/site/summary.js" target="_blank" rel="noopener">
+        <span class="tile-icon"><img src="img/tile-spark.svg" width="18" height="18" alt=""></span>
+        <span class="link-card__text"><b>Summary implementation</b><small>Metrics and HR baseline</small></span>
+        <span class="link-card__arrow" aria-hidden="true">↗</span>
+      </a>
+    </nav>
 
-    <section class="card" style="margin-top: 20px">
-      <h2 class="card__title">Interpreting the indicators</h2>
-      <ul class="indicator-list">
-        <li><b>Workload:</b> recorded volume and estimated intensity, not a prediction of injury.</li>
-        <li><b>Efficiency:</b> heart rate versus speed, or heartbeats per kilometre; not a direct measure of metabolic efficiency.</li>
-        <li><b>Physiological response:</b> observed versus expected heart rate; deviations call for context, not a diagnosis of fatigue.</li>
-        <li><b>Comparisons:</b> similar workouts support reflection, but unrecorded conditions such as heat or terrain can affect the results.</li>
-      </ul>
-    </section>
   </main>
 
-  <footer class="app-foot">
-    <span>Tempo · Information Organisation · Group 1</span>
-    <nav aria-label="Info"><a href="privacy.html">Privacy</a><a href="technical.html" aria-current="page">Technical</a><a href="design.html">Design system</a></nav>
-  </footer>
 </div>
 
+<script src="card-numbers.js"></script>
 </body>
 </html>

@@ -610,6 +610,23 @@
       return cards;
     }
 
+    // Cardiovascular cost (left) and training intensity distribution (right) share one row, 50/50.
+    var c = costKpi(ms);
+    lines = ["Cardiovascular cost = average HR x pace (min/km) = heartbeats per km. Latest run " + c.latest.date + ": " + Math.round(c.latest.beatsPerKm) +
+      " beats/km; median of " + plural(c.comparable, "comparable earlier run") + " (distance within " + Math.round(COST_DIST_TOL * 100) + " %) " +
+      (c.median === null ? "n/a" : Math.round(c.median)) + " beats/km" + (c.diffPct === null ? "." : " (" + signed(c.diffPct, 1) + " %).")];
+    c.recent.slice().reverse().forEach(function (m) {
+      lines.push(m.date + ": " + Math.round(m.beatsPerKm) + " beats/km (HR " + Math.round(m.hrMean) + ", pace " + fmtPace(m.pace) + "/km, " + round(m.km, 1) + " km).");
+    });
+    cards.push({
+      id: "cardiovascular_cost", title: "Cardiovascular cost", lines: lines, collapse: 1,
+      stats: [
+        { value: Math.round(c.latest.beatsPerKm) + " beats/km", label: "latest run" },
+        { value: c.diffPct === null ? "n/a" : signed(c.diffPct, 1) + " %", label: "vs comparable runs (lower = cheaper)" }
+      ],
+      costLine: { points: c.recent.map(function (m) { return { date: m.date, value: m.beatsPerKm }; }), median: c.median }
+    });
+
     var t = tidKpi(ms);
     lines = ["TID " + t.from + " to " + t.to + " (" + plural(t.all.runs, "run") + ", " + Math.round(t.all.minutes) + " min): " + zoneText(t.all) +
       "; ref HRmax " + Math.round(ctx.ref) + ", cuts <" + pct(ZONE_LOW_MAX) + " / " + pct(ZONE_LOW_MAX) + "-" + pct(ZONE_MOD_MAX) + " / >=" + pct(ZONE_MOD_MAX) + " %."];
@@ -628,23 +645,7 @@
         { value: pct(t.all.mod) + " %", label: "Moderate (" + pct(ZONE_LOW_MAX) + "–" + pct(ZONE_MOD_MAX) + " %)" },
         { value: pct(t.all.high) + " %", label: "High (≥ " + pct(ZONE_MOD_MAX) + " %)" }
       ],
-      weekZones: weeklyZonesKpi(ms), wide: true
-    });
-
-    var c = costKpi(ms);
-    lines = ["Cardiovascular cost = average HR x pace (min/km) = heartbeats per km. Latest run " + c.latest.date + ": " + Math.round(c.latest.beatsPerKm) +
-      " beats/km; median of " + plural(c.comparable, "comparable earlier run") + " (distance within " + Math.round(COST_DIST_TOL * 100) + " %) " +
-      (c.median === null ? "n/a" : Math.round(c.median)) + " beats/km" + (c.diffPct === null ? "." : " (" + signed(c.diffPct, 1) + " %).")];
-    c.recent.slice().reverse().forEach(function (m) {
-      lines.push(m.date + ": " + Math.round(m.beatsPerKm) + " beats/km (HR " + Math.round(m.hrMean) + ", pace " + fmtPace(m.pace) + "/km, " + round(m.km, 1) + " km).");
-    });
-    cards.push({
-      id: "cardiovascular_cost", title: "Cardiovascular cost", lines: lines, collapse: 1,
-      stats: [
-        { value: Math.round(c.latest.beatsPerKm) + " beats/km", label: "latest run" },
-        { value: c.diffPct === null ? "n/a" : signed(c.diffPct, 1) + " %", label: "vs comparable runs (lower = cheaper)" }
-      ],
-      costLine: { points: c.recent.map(function (m) { return { date: m.date, value: m.beatsPerKm }; }), median: c.median }
+      weekZones: weeklyZonesKpi(ms)
     });
 
     var p = periodizedKpi(ms);

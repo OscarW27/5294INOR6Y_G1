@@ -48,7 +48,6 @@
   function card(title, sub, cls) {
     var c = el("section", "card pro-card" + (cls ? " " + cls : "")), head = el("div", "card__head"), box = el("div");
     box.appendChild(el("h2", "card__title", title));
-    if (sub) box.appendChild(el("p", "card__sub", sub));
     head.appendChild(box);
     c.appendChild(head);
     return c;

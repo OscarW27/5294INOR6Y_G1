@@ -5,7 +5,11 @@
 
 /* ---------- Settings ---------- */
 .set-form .page-head { margin-top: 26px; }
-.set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--grid-gap); margin-top: 24px; align-items: start; }
+.set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--grid-gap); margin-top: 24px; align-items: stretch; }
+/* Cards on one row share a height: content stays at the top, the closing note sits at the bottom. */
+.set-grid > .set-card { display: flex; flex-direction: column; }
+.set-grid > .set-card > :last-child { margin-top: auto; }
+.set-grid > .set-card > :nth-last-child(2) { margin-bottom: var(--space-4); }
 .set-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
 .set-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: var(--radius-nav); background: var(--lav-100); color: var(--lav-600); font-weight: 600; }
 .set-icon--dot::before { content: ""; width: 9px; height: 9px; border: 2px solid var(--lav-500); border-radius: 50%; }

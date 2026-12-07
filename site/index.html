@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
-<link rel="stylesheet" href="css/tokens.css?v=20261207m">
-<link rel="stylesheet" href="css/components.css?v=20261207m">
+<link rel="stylesheet" href="css/tokens.css?v=20261207s">
+<link rel="stylesheet" href="css/components.css?v=20261207t">
 <link rel="stylesheet" href="css/professional.css?v=20261207a">
-<script src="sidebar.js?v=20261207m"></script>
+<script src="sidebar.js?v=20261207s"></script>
 <script id="auth-gate">
 // No sidebar until a workspace is picked; set before the first paint so the welcome screen never flashes it.
 try { if (!localStorage.getItem("runtracker_session")) document.documentElement.classList.add("logged-out"); }
@@ -80,6 +80,8 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 
 <div id="app" class="page" hidden>
+  <!-- Runner breadcrumb (the professional pages build their own in professional.js) -->
+  <p class="crumbs" id="runner-crumbs" hidden></p>
   <div id="app-head" class="page-head">
     <div>
       <h1><span id="page-title">Your running journey</span><span class="dot">.</span></h1>
@@ -97,7 +99,6 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
         <div class="card__head">
           <div>
             <h2 class="card__title">Last run</h2>
-            <p id="last-run-sub" class="card__sub">Newest run in your activity history</p>
           </div>
         </div>
         <p id="random-run-text" class="card__text" aria-live="polite">Loading your last run…</p>
@@ -121,7 +122,6 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
       <div class="card__head">
         <div>
           <h2 class="card__title">Activity history</h2>
-          <p class="card__sub">Your most recent runs. Select a run to see its details.</p>
         </div>
       </div>
       <div class="run-filters" role="group" aria-label="Filter runs">
@@ -177,7 +177,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 </div>
 
-<script src="summary.js?v=20261207m"></script>
+<script src="summary.js?v=20261207s"></script>
 <script src="activity.js?v=20261207b"></script>
 <script src="professional.js?v=20261207b"></script>
 <script>
@@ -262,6 +262,7 @@ function showSection(name) {
   if (head) head.hidden = runner && name === "run"; // the run page has its own heading
   document.getElementById("pro-app").hidden = runner;
   updateHeader();
+  updateRunnerCrumbs(runner, name);
   if (!runner) { showProSection(); return; } // professional pages route on their own hash
   if (name === "run") { showRunDetail(); return; }
   runRedraw = null;
@@ -334,6 +335,26 @@ function updateHeader() {
   document.getElementById("page-title").textContent = h[0];
   document.getElementById("whoami-sub").textContent = runner ? MODE_LABEL[mode] : "Professional workspace";
   document.getElementById("avatar").textContent = runner ? "A" : session.role.charAt(0);
+}
+
+// Breadcrumb for the runner pages, same pattern as the professional workspace:
+// Runner / Overview · Runner / Activities · Runner / Activities / Activity details.
+function updateRunnerCrumbs(runner, section) {
+  var box = document.getElementById("runner-crumbs");
+  if (!box) return;
+  box.hidden = !runner;
+  if (!runner) return;
+  var parts = section === "run"
+    ? [{ label: "Runner", href: "#dashboard" }, { label: "Activities", href: "#history" }, { label: "Activity details" }]
+    : section === "history"
+      ? [{ label: "Runner", href: "#dashboard" }, { label: "Activities" }]
+      : [{ label: "Runner" }, { label: "Overview" }];
+  box.textContent = "";
+  parts.forEach(function (c, i) {
+    if (i) box.appendChild(el("span", "", "/"));
+    if (c.href) { var a = el("a", "", c.label); a.href = c.href; box.appendChild(a); }
+    else box.appendChild(i === parts.length - 1 ? el("b", "", c.label) : document.createTextNode(c.label));
+  });
 }
 
 function showApp(session) {
@@ -516,7 +537,8 @@ function drawKpiCards(cards) {
     if (c.verdict) div.appendChild(el("p", "kpi-verdict", c.verdict));
     if (c.stats) div.appendChild(statsEl(c.stats));
     if (c.zones) div.appendChild(zonesEl(c.zones));
-    if (c.weekZones) div.appendChild(weekZonesChart(c.weekZones));
+    var zonesBox = null;
+    if (c.weekZones) { zonesBox = el("div"); div.appendChild(zonesBox); }
     if (c.scatter) div.appendChild(strainScatterChart(c.scatter));
     if (c.bars) div.appendChild(barsEl(c.bars));
     var costBox = null;
@@ -534,6 +556,7 @@ function drawKpiCards(cards) {
     }
     box.appendChild(div);
     if (costBox) costBox.appendChild(costLineChart(c.costLine, (div.clientWidth || chartWidth() / 2) - 48));
+    if (zonesBox) zonesBox.appendChild(weekZonesChart(c.weekZones, c.wide ? null : (div.clientWidth || chartWidth() / 2) - 48));
   });
 }
 
@@ -694,14 +717,14 @@ function chartShell(title) {
 }
 
 // Chart 4: per-week 100 % stacked columns (low bottom, moderate, high) with the ~80 % low reference line.
-function weekZonesChart(wz) {
+function weekZonesChart(wz, width) {
   var wrap = chartShell("Per week, last " + wz.weeks.length + " weeks");
   wrap.appendChild(legendEl([
     { cls: "key-low", label: "Low" },
     { cls: "key-mod", label: "Moderate" },
     { cls: "key-high", label: "High" }
   ]));
-  var W = chartWidth(), H = 240, m = { l: 40, r: 64, t: 14, b: 24 }, ph = H - m.t - m.b, pw = W - m.l - m.r;
+  var W = width || chartWidth(), H = 240, m = { l: 40, r: 64, t: 14, b: 24 }, ph = H - m.t - m.b, pw = W - m.l - m.r;
   var base = m.t + ph;
   function y(p) { return m.t + ph * (1 - p); }
   var svg = svgEl("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img",
@@ -1032,7 +1055,6 @@ function statEl(label, value, unit, note, size) {
 function cardHead(box, title, sub, tag, titleCls) {
   var head = el("div", "card__head"), txt = el("div");
   txt.appendChild(el("h2", "card__title" + (titleCls ? " " + titleCls : ""), title));
-  if (sub) txt.appendChild(el("p", "card__sub", sub));
   head.appendChild(txt);
   if (tag) head.appendChild(el("span", "tag", tag));
   box.appendChild(head);
@@ -1088,7 +1110,6 @@ function drawWeeklyKmCard(ctx) {
     chart.appendChild(col);
   });
   box.appendChild(chart);
-  box.appendChild(el("p", "card__sub km-unit", "Kilometres per week"));
   box.hidden = false;
 }
 
@@ -1173,9 +1194,7 @@ function drawLastRunFacts(triples) {
   if (min !== undefined) stats.appendChild(statEl("Duration", String(Math.round(min)), "min"));
   if (km > 0 && min > 0) stats.appendChild(statEl("Pace", RunSummary.fmtPace(min / km), "/km"));
   if (hr !== undefined) stats.appendChild(statEl("Avg. HR", String(Math.round(hr)), "bpm"));
-  // Advanced: cardiac cost (heart beats per km = mean HR x pace) instead of ascent; ascent moves to the comparison.
-  if (expert && hr !== undefined && km > 0 && min > 0) stats.appendChild(statEl("Beats / km", String(Math.round(hr * min / km)), ""));
-  else if (up !== undefined) stats.appendChild(statEl("Ascent", String(Math.round(up)), "m"));
+  if (up !== undefined) stats.appendChild(statEl("Ascent", String(Math.round(up)), "m"));
   lastRunFacts = { id: String(get("workoutId")), km: km, minutes: min, hrMean: hr, ascent: up };
   drawWeekCard();
 }
@@ -1235,7 +1254,6 @@ function drawAdvancedCompare(ctx, run, box) {
   var ms = ctx.metrics, n = ms.length;
   var head = el("div", "cmp-head");
   head.appendChild(el("h3", "cmp-title", "Compared with your averages"));
-  head.appendChild(el("span", "cmp-sub", "Per-run averages over your " + n + " recorded runs"));
   box.appendChild(head);
   var sum = { km: 0, minutes: 0, hr: 0, bpk: 0, apk: 0, apkN: 0 };
   ms.forEach(function (m) {
@@ -1256,8 +1274,11 @@ function drawAdvancedCompare(ctx, run, box) {
       dh === 0 ? "right on your average" : Math.abs(dh) + " bpm " + (dh > 0 ? "above" : "below") + " average",
       run.hrMean / Math.max(run.hrMean, avg.hr), "avg " + f0(avg.hr) + " bpm"));
   }
-  if (run.hrMean !== undefined && run.km > 0 && run.minutes > 0) {
-    var bpk = run.hrMean * run.minutes / run.km, pct = Math.round((bpk - avg.bpk) / avg.bpk * 100);
+  // Beats/km: take this run's own KPI metric (HR x moving pace), the same definition as the
+  // averages and the Cardiovascular cost card, so the shown run gets one number everywhere.
+  var mine = ms.filter(function (m) { return String(m.id) === String(run.id); })[0];
+  if (mine || (run.hrMean !== undefined && run.km > 0 && run.minutes > 0)) {
+    var bpk = mine ? mine.beatsPerKm : run.hrMean * run.minutes / run.km, pct = Math.round((bpk - avg.bpk) / avg.bpk * 100);
     box.appendChild(cmpRow("Beats / km", f0(bpk),
       pct === 0 ? "same cardiac cost as usual" : Math.abs(pct) + " % " + (pct < 0 ? "cheaper (more efficient)" : "costlier (less efficient)") + " than usual",
       bpk / Math.max(bpk, avg.bpk), "avg " + f0(avg.bpk)));
@@ -1384,26 +1405,20 @@ function drawAdvancedProfile(box, pp) {
     row.appendChild(main);
     var side = el("div", "pf-side");
     side.appendChild(el("span", "chip pf-chip" + tone, (higher ? r[4] : r[5]) + " than " + share + "%"));
-    side.appendChild(el("span", "pf-avg", "Pattern avg. " + r[2](pp.group[k]) + r[3]));
     row.appendChild(side);
     list.appendChild(row);
   });
   box.appendChild(list);
-  box.appendChild(el("p", "pf-foot", "Chips compare you with all " + pp.total.toLocaleString("en") + " runners."));
   appendProfileCta(box);
   box.hidden = false;
 }
 
 // ---------- run history + search (runners only; mapping in summary.js) ----------
 var HISTORY_SIZE = 10;
-var WEEK_MS = 7 * 24 * 3600 * 1000;
-var historyRuns = null;   // generated once per page load, newest first
+var historyRuns = null;   // the current athlete's latest runs, newest first
 
-function pad2(n) { return n < 10 ? "0" + n : "" + n; }
-function fmtWhen(d) {
-  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " +
-    pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-}
+// Runs carry a recorded date only (no time of day): same "17 Dec 2013" format as the run page.
+function fmtWhen(day) { return RunSummary.fmtDay(day); }
 
 // Activity table rows: run focus chip, date (history) or runner (search), distance, duration, workout id.
 function renderRunItems(ul, runs, withTime) {
@@ -1517,19 +1532,27 @@ function ensureRunHistory() {
       own = rows.filter(function (r) { return r.user_id === uid; });
       if (own.length >= HISTORY_SIZE) break;
     }
-    var now = Date.now(), runs = [];
-    for (var guard = 0; runs.length < HISTORY_SIZE && guard < 1000; guard++) {
-      var row = own[Math.floor(Math.random() * own.length)];
+    // The athlete's latest runs by their REAL recorded date, newest first. Same order and the same
+    // usability rules as the KPI cards (summary.js userRuns), so "last run" is the same run everywhere.
+    var dated = own.map(function (r) { return { row: r, day: RunSummary.parseDay(r.start_date) }; })
+      .filter(function (d) {
+        var r = d.row;
+        return !isNaN(d.day) && parseFloat(r.duration_min) > 0 && parseFloat(r.speed_mean) > 0 &&
+          parseFloat(r.hr_mean) > 0 && !isNaN(parseFloat(r.distance_km));
+      })
+      .sort(function (a, b) { return b.day - a.day || Number(b.row.workout_id) - Number(a.row.workout_id); });
+    var runs = [];
+    for (var i = 0; i < dated.length && runs.length < HISTORY_SIZE; i++) {
+      var row = dated[i].row;
       var t = RunSummary.rowToTriples(row);
       if (!t) continue;
       var info = RunSummary.runInfo(t);
       info.triples = t;
       info.interval = String(row.interval) === "1"; // interval tag (RunTags.ipynb), read from the data, not the ontology
-      info.when = new Date(now - Math.random() * WEEK_MS);
+      info.when = dated[i].day; // day number (days since 1970-01-01, UTC) from start_date
       runs.push(info);
     }
     if (!runs.length) throw new Error("no usable runs found");
-    runs.sort(function (a, b) { return b.when - a.when; });
     historyRuns = runs;
     applyRunFilters();
     return runs;
@@ -1564,5 +1587,6 @@ if (typeof window !== "undefined" && window.addEventListener) {
 })();
 </script>
 <a class="tech-label" href="technical.html">Technical</a>
+<script src="card-numbers.js"></script>
 </body>
 </html>

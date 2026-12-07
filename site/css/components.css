@@ -186,6 +186,9 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .crumbs { margin: 0; font-size: var(--font-size-small); color: var(--text-secondary); }
 .crumbs b { color: var(--text-primary); font-weight: 600; }
 .crumbs span { margin: 0 var(--space-2); color: var(--text-muted); }
+.crumbs a { color: var(--text-secondary); }
+/* Runner pages: breadcrumb row above the heading, spaced like the professional pages */
+#runner-crumbs + .page-head, #runner-crumbs:not([hidden]) ~ #run-detail > .run-head { margin-top: 26px; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--space-4); flex-wrap: wrap; margin-top: 26px; }
 .page > section.card { margin-top: var(--grid-gap); }
 .page > .page-head:first-child { margin-top: 0; } /* no breadcrumb row above: heading lines up with the sidebar logo */
@@ -368,7 +371,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .profile-text { margin: 8px 0 var(--space-6); font-size: var(--font-size-small); line-height: 1.65; color: #626576; }
 
 /* Week comparison inside the Last run card */
-.compare { margin-top: 22px; padding-top: 18px; border-top: var(--border-width) solid #e8e9ee; }
+.compare { margin-top: 22px; }
 .compare[hidden] { display: none; }
 #basic-zones { margin-top: 22px; padding-top: 18px; border-top: var(--border-width) solid var(--border-subtle); }
 #basic-zones[hidden] { display: none; }
@@ -376,8 +379,8 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .cmp-title { margin: 0; font-size: 15px; }
 .cmp-sub { font-size: var(--font-size-small); color: var(--text-secondary); }
 .cmp-row { display: grid; grid-template-columns: 8rem 1fr; column-gap: 20px; row-gap: 10px; align-items: center; padding: 16px 0; }
-.cmp-row + .cmp-row { border-top: var(--border-width) solid var(--border-subtle); }
-.cmp-label { font-size: var(--font-size-small); color: var(--text-secondary); }
+.cmp-label { font-size: 14px; color: var(--text-secondary); }
+.cmp-row:has(.cmp-track) .cmp-label { grid-row: 1 / span 2; } /* label centred against value + bar together */
 .cmp-val { font-weight: 700; color: var(--text-primary); }
 .cmp-val em { margin-left: 8px; font-style: normal; font-weight: 400; font-size: var(--font-size-small); color: var(--text-secondary); }
 .cmp-track { grid-column: 2; display: flex; align-items: center; gap: 12px; }
@@ -401,7 +404,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 
 /* ---------- KPI cards (existing analysis cards in the Tempo card style) ---------- */
 .kpi-cards:empty { display: none; }
-.kpi-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--grid-gap); margin-top: var(--grid-gap); }
+.kpi-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--grid-gap); margin-top: var(--grid-gap); }
 .kpi-card--wide { grid-column: 1 / -1; }
 .kpi-card ul { margin: var(--space-3) 0 0; padding-left: 1.1rem; color: var(--text-body); line-height: 1.7; }
 .kpi-card details { margin-top: var(--space-3); }
@@ -673,6 +676,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
   background: var(--grad-signature);
 }
 .hero h1, .hero h2 { margin: 18px 0 0; max-width: 620px; font-size: var(--font-size-title); letter-spacing: -0.042em; line-height: 1.12; }
+.hero__orb + h1 { margin-top: 0; } /* no eyebrow above the title */
 .hero p { margin: 18px 0 0; max-width: 600px; font-size: var(--font-size-body); line-height: 1.8; color: #626777; }
 .hero__orb { position: absolute; right: 32px; top: 24px; }
 
@@ -687,6 +691,18 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .tile-card .tile-links a { font-size: 14px; font-weight: 600; color: #65699c; }
 .tile-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--grad-tile); }
 .tile-icon img { display: block; }
+
+/* Shortlink cards (Technical page): the whole card is one link */
+.section-title small { margin-left: 8px; font-family: var(--font-sans); font-size: var(--font-size-meta); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-secondary); }
+.link-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.link-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: var(--text-primary); transition: border-color .15s, transform .15s; }
+.link-card:hover { border-color: var(--lav-500); text-decoration: none; transform: translateY(-1px); }
+.link-card .tile-icon { flex: none; width: 36px; height: 36px; border-radius: 11px; }
+.link-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.link-card__text b { font-size: 14px; font-weight: 600; }
+.link-card__text small { font-size: var(--font-size-small); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.link-card__arrow { flex: none; color: #65699c; font-weight: 600; }
+.link-card:hover .link-card__arrow { color: var(--lav-600); }
 
 .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
 .step { padding: 18px; border-radius: 14px; background: var(--grad-step); }
@@ -743,7 +759,6 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .ws-art img { display: block; width: 100%; height: 150px; object-fit: cover; }
 .ws-art--runner { background: var(--grad-welcome-runner); }
 .ws-art--pro { background: var(--grad-welcome-pro); }
-.ws-card > :not(.ws-art) { margin-left: 8px; margin-right: 8px; }
 .ws-card .eyebrow { margin: 0 0 8px; }
 .ws-card h2 { margin: 0 0 10px; font-size: 24px; letter-spacing: -0.025em; }
 .ws-card p:not(.eyebrow) { margin: 0; min-height: 3.3em; font-size: var(--font-size-body); line-height: 1.65; color: #666a79; }
@@ -757,7 +772,6 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
   margin-top: auto;
   padding: 20px 0 0;
   border: 0;
-  border-top: var(--border-width) solid #e8e9ef;
   background: none;
   font: inherit;
   font-size: var(--font-size-small);
@@ -808,6 +822,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 }
 @media (max-width: 860px) {
   .ws-grid, .tile-grid { grid-template-columns: 1fr; }
+  .link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .welcome { padding: 24px 16px; }
   .welcome-intro { padding-top: 40px; }
@@ -818,6 +833,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
   .hero__orb { opacity: 0.35; right: -40px; }
 }
 @media (max-width: 720px) {
+  .link-grid { grid-template-columns: 1fr; }
   .shell { flex-direction: column; }
   .shell > .sidebar,
   html.sb-collapsed .shell > .sidebar {
@@ -856,16 +872,14 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 /* ---------- Advanced view ---------- */
 /* Profile: one strip per athlete feature; range = 5th-95th percentile of all clustered runners */
 .pf-list { margin-top: 14px; display: grid; }
-.pf-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border-subtle, rgba(30, 32, 48, 0.08)); }
-.pf-row:last-child { border-bottom: 1px solid var(--border-subtle, rgba(30, 32, 48, 0.08)); }
+.pf-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; }
 .pf-main, .pf-side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pf-side { align-items: flex-end; text-align: right; }
 .pf-label { font-size: var(--font-size-meta); color: var(--text-secondary); }
 .pf-val { font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pf-chip { padding: 3px 8px; font-size: 11px; }
+.pf-chip { padding: 6px 11px; font-size: var(--font-size-small); }
 .pf-chip--good { background: var(--green-050); color: var(--green-700); }
 .pf-chip--bad { background: var(--rose-050); color: var(--rose-700); }
-.pf-avg { font-size: var(--font-size-meta); color: var(--text-secondary); white-space: nowrap; }
 .pf-foot { margin: 10px 0 18px; font-size: var(--font-size-meta); color: var(--text-secondary); }
 
 /* Last run comparison: zone split and its source note */
