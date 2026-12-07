@@ -189,7 +189,7 @@ check("index.html: professional container, nav links and script order", () => {
   assert.ok(/<div id="pro-root"[^>]*hidden/.test(html));
   assert.ok(/data-pro-section="athletes"[^>]*data-pro-only hidden/.test(html));
   assert.ok(/data-pro-section="activities"[^>]*data-pro-only hidden/.test(html));
-  assert.ok(html.indexOf("professional.js") > 0 && html.indexOf("professional.js") < html.indexOf("<script>\n"), "professional.js loads before the inline script");
+  assert.ok(html.indexOf("professional.js") > 0 && html.indexOf("professional.js") < html.search(/<script>\r?\n/), "professional.js loads before the inline script");
   assert.ok(!/pro-empty/.test(html), "the old 'nothing to show yet' card is gone");
 });
 
