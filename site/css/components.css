@@ -473,7 +473,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 
 /* ---------- SVG charts ---------- */
 .chart { position: relative; margin-top: var(--space-3); }
-.chart svg { display: block; overflow: visible; }
+.chart svg { display: block; overflow: visible; max-width: 100%; height: auto; } /* never wider than the card (phones) */
 .chart text { font-family: var(--font-sans); font-size: 10.8px; fill: #747987; font-variant-numeric: tabular-nums; }
 .chart text.strong { fill: var(--text-primary); font-weight: 600; }
 .chart text.halo { pointer-events: none; paint-order: stroke; stroke: var(--surface-card); stroke-width: 3px; stroke-linejoin: round; }

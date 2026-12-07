@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
 <link rel="stylesheet" href="css/tokens.css?v=20261130b">
-<link rel="stylesheet" href="css/components.css?v=20261203y">
-<link rel="stylesheet" href="css/professional.css?v=20261203a">
-<script src="sidebar.js?v=20261130b"></script>
+<link rel="stylesheet" href="css/components.css?v=20261207a">
+<link rel="stylesheet" href="css/professional.css?v=20261207a">
+<script src="sidebar.js?v=20261207a"></script>
 <script id="auth-gate">
 // No sidebar until a workspace is picked; set before the first paint so the welcome screen never flashes it.
 try { if (!localStorage.getItem("runtracker_session")) document.documentElement.classList.add("logged-out"); }
@@ -176,7 +176,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 </div>
 
-<script src="summary.js?v=20261203c"></script>
+<script src="summary.js?v=20261207a"></script>
 <script src="activity.js?v=20261207a"></script>
 <script src="professional.js?v=20261207a"></script>
 <script>
@@ -598,7 +598,9 @@ function signedStr(v) { return (v >= 0 ? "+" : "") + fmt1(v); }
 function chartWidth() {
   // Full width of a wide card: grid width minus the card padding (2 x 23px) and border (2 x 1px).
   // (Was capped at 960px, which left the strain and zone charts short of the card edge on wide screens.)
-  var w = document.getElementById("kpi-cards").clientWidth || 640;
+  // While the panel is still hidden (first render) the grid has no width yet: use the page's content width instead.
+  var app = document.getElementById("app");
+  var w = document.getElementById("kpi-cards").clientWidth || (app && app.clientWidth ? app.clientWidth - 72 : 640);
   return Math.max(280, w - 48);
 }
 function niceTicks(lo, hi, count) {
