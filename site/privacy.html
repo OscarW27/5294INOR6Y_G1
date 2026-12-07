@@ -3,45 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy — RunTracker</title>
-<link rel="stylesheet" href="css/tokens.css?v=20261130">
-<link rel="stylesheet" href="css/components.css?v=20261130">
+<title>Privacy — Tempo</title>
+<meta name="description" content="What data the Tempo prototype uses, where it comes from and its limits.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/tokens.css?v=20261130b">
+<link rel="stylesheet" href="css/components.css?v=20261207a">
+<link rel="stylesheet" href="css/pages.css?v=20261207a">
 </head>
 <body>
 
-<div class="shell">
+<div class="public-page">
+  <header class="public-head">
+    <a class="wordmark" href="index.html" aria-label="Tempo home"><img src="img/tempo-mark.svg" width="33" height="33" alt=""><span class="brand">tempo<b>.</b></span></a>
+    <a class="back-link" href="index.html"><img src="img/arrow-left.svg" width="19" height="19" alt="">Back to Tempo</a>
+  </header>
 
-<div class="shell-main">
+  <main class="public-body">
 
-<main class="content-page">
+    <section class="hero">
+      <img class="hero__orb" src="img/orb-hero.svg" width="150" height="150" alt="">
+      <p class="eyebrow">Trust &amp; transparency / 01</p>
+      <h1>Your data.<br>In perspective<span class="dot">.</span></h1>
+      <p>Understand what information Tempo uses, where it comes from and the limitations of this academic prototype.</p>
+    </section>
 
-  <a class="back-link" href="index.html"><img src="img/arrow-left.svg" width="19" height="19" alt="">Back to Tempo</a>
-  <h1>Privacy</h1>
+    <p class="callout"><b>Academic prototype, not a live health service.</b> Tempo shows historical workouts from a public research dataset. It does not connect to your wearable, collect new workout measurements or provide real account access controls.</p>
 
-  <h2>Data collected</h2>
-  <p>To be filled in.</p>
+    <h2 class="section-title">How information is handled</h2>
+    <div class="tile-grid">
+      <article class="card tile-card">
+        <span class="tile-icon"><img src="img/tile-activity.svg" width="22" height="22" alt=""></span>
+        <h2>Data collected</h2>
+        <p>Tempo uses historical Endomondo workout records: athlete and workout identifiers, start times, speed, heart rate, altitude and distance. The site holds a cleaned subset of 69,992 runs by 640 athletes, of which 120 runs keep their full time series. Nothing is imported from your own devices.</p>
+        <div class="tile-links"><a href="https://cseweb.ucsd.edu/~jmcauley/datasets/fitrec.html" target="_blank" rel="noopener">View dataset ↗</a></div>
+      </article>
+      <article class="card tile-card">
+        <span class="tile-icon"><img src="img/tile-search.svg" width="22" height="22" alt=""></span>
+        <h2>Data usage</h2>
+        <p>The workouts feed training summaries, historical comparisons, run-focus and running-pattern clusters, and the heart-rate indicators. Physiological observations are descriptive, not diagnoses.</p>
+        
+      </article>
+      <article class="card tile-card">
+        <span class="tile-icon"><img src="img/tile-layout.svg" width="22" height="22" alt=""></span>
+        <h2>Storage &amp; retention</h2>
+        <p>The data files are loaded in your browser from this site. Your workspace choice, the Basic / Advanced view and the Settings page are kept in your browser's local storage only; logging out clears the session. No retention or deletion policy for real user data exists, because none is collected.</p>
+        
+      </article>
+      <article class="card tile-card">
+        <span class="tile-icon"><img src="img/tile-users.svg" width="22" height="22" alt=""></span>
+        <h2>Third parties</h2>
+        <p>The source dataset is hosted by its authors at UC San Diego. The site is published through GitHub Pages and requests its typefaces from Google Fonts. External links follow those providers' own privacy policies.</p>
+        
+      </article>
+      <article class="card tile-card">
+        <span class="tile-icon"><img src="img/tile-profile.svg" width="22" height="22" alt=""></span>
+        <h2>Identity &amp; access</h2>
+        <p>Athletes appear under the dataset's numeric identifiers. Identifiers alone do not guarantee anonymity. The runner and professional workspaces are interface choices, not verified accounts, permissions or secure medical access.</p>
+        
+      </article>
+      <article class="card tile-card">
+        <span class="tile-icon"><img src="img/tile-settings.svg" width="22" height="22" alt=""></span>
+        <h2>Contact</h2>
+        <p>For questions about this academic project or its data handling, use the project repository. A dedicated privacy contact and a formal rights-request process have not been set up.</p>
+        <div class="tile-links"><a href="https://github.com/OscarW27/5294INOR6Y_G1" target="_blank" rel="noopener">Project repository ↗</a></div>
+      </article>
+    </div>
+  </main>
 
-  <h2>Data usage</h2>
-  <p>To be filled in.</p>
-
-  <h2>Data storage and retention</h2>
-  <p>To be filled in.</p>
-
-  <h2>Third parties</h2>
-  <p>To be filled in.</p>
-
-  <h2>Contact</h2>
-  <p>To be filled in.</p>
-
-</main>
-
-
+  <footer class="app-foot">
+    <span>Tempo · Information Organisation · Group 1</span>
+    <nav aria-label="Info"><a href="privacy.html" aria-current="page">Privacy</a><a href="technical.html">Technical</a><a href="design.html">Design system</a></nav>
+  </footer>
 </div>
-</div>
 
-<nav class="corner-links" aria-label="Info">
-  <a href="privacy.html" aria-current="page">Privacy</a>
-  <a href="technical.html">Technical</a>
-</nav>
 </body>
 </html>

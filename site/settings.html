@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings — Tempo</title>
-<link rel="stylesheet" href="css/tokens.css?v=20261130">
-<link rel="stylesheet" href="css/components.css?v=20261203r">
-<script src="sidebar.js?v=20261203"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/tokens.css?v=20261130b">
+<link rel="stylesheet" href="css/components.css?v=20261207a">
+<link rel="stylesheet" href="css/pages.css?v=20261207a">
+<script src="sidebar.js?v=20261207a"></script>
 </head>
 <body>
 
@@ -23,6 +27,8 @@
   <nav class="side-nav" aria-label="Site">
     <a href="index.html"><i class="nav-icon nav-icon--overview" aria-hidden="true"></i><span class="nav-label">Overview</span></a>
     <a href="index.html#history" data-runner-only hidden><i class="nav-icon nav-icon--activity" aria-hidden="true"></i><span class="nav-label">Activities</span></a>
+    <a href="index.html#athletes" data-pro-only hidden><i class="nav-icon nav-icon--athletes" aria-hidden="true"></i><span class="nav-label">Athletes</span></a>
+    <a href="index.html#activities" data-pro-only hidden><i class="nav-icon nav-icon--activity" aria-hidden="true"></i><span class="nav-label">Activities</span></a>
   </nav>
   <nav class="side-nav side-nav--bottom" aria-label="Account">
     <a href="settings.html" aria-current="page" class="active"><i class="nav-icon nav-icon--settings" aria-hidden="true"></i><span class="nav-label">Settings</span></a>
@@ -38,39 +44,137 @@
 
 <main class="page">
 
-  <div class="page-head">
-    <div><h1>Settings<span class="dot">.</span></h1></div>
-  </div>
+  <p class="crumbs" id="set-crumbs"><a href="index.html" data-crumb-role>Runner</a><span>/</span><b>Settings</b></p>
 
-  <section class="card">
-    <h2 class="card__title">Profile</h2>
-    <p class="card__text">To be filled in.</p>
-    <label class="field-label" for="settings-name">Display name</label>
-    <input class="text-input" id="settings-name" type="text" placeholder="Your name">
+  <!-- Not logged in -->
+  <section id="set-none" hidden>
+    <div class="page-head"><div><h1>Settings<span class="dot">.</span></h1><p>Log in to change your settings.</p></div></div>
+    <p><a class="btn btn--primary" href="index.html">Go to the login</a></p>
   </section>
 
-  <section class="card">
-    <h2 class="card__title">Preferences</h2>
-    <p class="card__text">To be filled in.</p>
-    <div class="persona-tabs" role="group" aria-label="Default view">
-      <button type="button" aria-pressed="true">Basic</button>
-      <button type="button" aria-pressed="false">Advanced</button>
+  <!-- Runner settings (Basic and Advanced share this page; Figma 5 "Settings user") -->
+  <form id="set-runner" class="set-form" hidden novalidate>
+    <div class="page-head">
+      <div><h1>Your settings<span class="dot">.</span></h1><p>Make Tempo work for you.</p></div>
+      <button type="submit" class="btn btn--primary">Save preferences</button>
     </div>
-  </section>
 
-  <section class="card">
-    <h2 class="card__title">Privacy</h2>
-    <p class="card__text">To be filled in.</p>
-    <button type="button" class="btn btn--primary">Save changes</button>
-    <button type="button" class="btn btn--ghost">Reset</button>
-  </section>
+    <div class="set-grid">
+      <section class="card set-card" aria-labelledby="h-profile">
+        <div class="set-card__head">
+          <div><h2 class="card__title" id="h-profile">Personal profile</h2><p class="card__sub">Manage your personal information.</p></div>
+          <span class="set-icon" aria-hidden="true">A</span>
+        </div>
+        <div class="set-fields">
+          <div><label class="field-label" for="s-name">Display name</label><input class="text-input" id="s-name" name="name" type="text" autocomplete="nickname"></div>
+          <div><label class="field-label" for="s-athlete">Athlete ID</label><input class="text-input" id="s-athlete" type="text" readonly aria-describedby="s-athlete-note"></div>
+          <div><label class="field-label" for="s-age">Age <span class="set-optional">(optional)</span></label><input class="text-input" id="s-age" name="age" type="number" min="10" max="99" inputmode="numeric"></div>
+        </div>
+        <p class="set-note" id="s-athlete-note">The Athlete ID comes from the dataset and cannot be changed.</p>
+      </section>
+
+      <section class="card set-card" aria-labelledby="h-display">
+        <div class="set-card__head">
+          <div><h2 class="card__title" id="h-display">Display preferences</h2><p class="card__sub">Choose how your training data is presented.</p></div>
+          <span class="set-icon set-icon--dot" aria-hidden="true"></span>
+        </div>
+        <div class="set-fields">
+          <div><label class="field-label" for="s-lang">Language</label>
+            <select class="text-input" id="s-lang" name="language"><option value="en">English</option><option value="nl">Nederlands</option></select></div>
+          <div><label class="field-label" for="s-units">Measurement system</label>
+            <select class="text-input" id="s-units" name="units"><option value="metric">Metric · km, m, min/km</option><option value="imperial">Imperial · mi, ft, min/mi</option></select></div>
+        </div>
+        <div class="set-preview" aria-live="polite">
+          <p class="eyebrow">Measurement preview</p>
+          <div class="set-preview__row" id="s-preview"></div>
+        </div>
+        <p class="set-note">Language and units are saved. Translation and imperial units are not implemented in this prototype; the other pages stay in English and metric.</p>
+      </section>
+
+      <section class="card set-card" aria-labelledby="h-training">
+        <div class="set-card__head">
+          <div><h2 class="card__title" id="h-training">Training preferences</h2><p class="card__sub">Set your goal and your training context.</p></div>
+          <span class="set-icon set-icon--dot" aria-hidden="true"></span>
+        </div>
+        <div class="set-fields">
+          <div><label class="field-label" for="s-goal">Training goal</label>
+            <select class="text-input" id="s-goal" name="goal">
+              <option value="fitness">General fitness</option><option value="5k">5 km</option><option value="10k">10 km</option>
+              <option value="half">Half marathon</option><option value="marathon">Marathon</option>
+            </select></div>
+          <div><label class="field-label" for="s-weekly">Weekly distance goal (km)</label><input class="text-input" id="s-weekly" name="weeklyKm" type="number" min="0" max="300" inputmode="numeric"></div>
+          <div><label class="field-label" for="s-race">Target race date <span class="set-optional">(optional)</span></label><input class="text-input" id="s-race" name="raceDate" type="date"></div>
+        </div>
+        <fieldset class="set-choices">
+          <legend>Training status</legend>
+          <label class="set-choice"><input type="radio" name="status" value="active"><span><b>Active</b><small>Following my regular training routine.</small></span></label>
+          <label class="set-choice"><input type="radio" name="status" value="returning"><span><b>Returning</b><small>Gradually returning to training.</small></span></label>
+          <label class="set-choice"><input type="radio" name="status" value="injured"><span><b>Injured</b><small>Training affected by an injury.</small></span></label>
+          <label class="set-choice"><input type="radio" name="status" value="resting"><span><b>Resting</b><small>Taking a break from training.</small></span></label>
+        </fieldset>
+        <p class="insight">Your goal and status are only stored in this browser. Sharing them with a coach or medical professional is not part of this prototype.</p>
+      </section>
+
+      <section class="card set-card" aria-labelledby="h-hr">
+        <div class="set-card__head">
+          <div><h2 class="card__title" id="h-hr">Heart rate zones</h2><p class="card__sub">Personalise the cardiovascular intensity zones.</p></div>
+          <span class="set-icon set-icon--heart" aria-hidden="true">♡</span>
+        </div>
+        <fieldset class="set-choices set-choices--tight">
+          <legend class="visually-hidden">How to set your zones</legend>
+          <label class="set-choice"><input type="radio" name="hrMethod" value="age"><span><b>Estimate from my age</b></span></label>
+          <label class="set-choice"><input type="radio" name="hrMethod" value="max"><span><b>Enter my maximum heart rate</b></span></label>
+          <label class="set-choice"><input type="radio" name="hrMethod" value="zones"><span><b>Set my own heart rate zones</b></span></label>
+        </fieldset>
+        <div class="set-maxhr">
+          <p class="eyebrow" id="s-max-label">Estimated maximum heart rate</p>
+          <p class="set-maxhr__value"><output id="s-max-out">—</output><small>bpm</small></p>
+          <div id="s-max-edit" hidden><label class="field-label" for="s-max">Maximum heart rate (bpm)</label><input class="text-input" id="s-max" name="maxHr" type="number" min="120" max="230" inputmode="numeric"></div>
+          <p class="set-note" id="s-max-note"></p>
+        </div>
+        <table class="set-zones" aria-describedby="s-zone-note">
+          <thead><tr><th scope="col">Training zone</th><th scope="col" class="num">Range (bpm)</th></tr></thead>
+          <tbody id="s-zones"></tbody>
+        </table>
+        <p class="insight" id="s-zone-note">Estimated zones are guidelines, not individual physiological thresholds. The zones are 50–60, 60–70, 70–80, 80–90 and 90–100 % of the maximum heart rate. The overview charts keep using their own reference maximum; these settings are saved for you only.</p>
+      </section>
+    </div>
+
+    <div class="set-foot">
+      <p id="s-status" class="set-note" aria-live="polite">Changes are stored locally in this browser.</p>
+      <button type="submit" class="btn btn--primary">Save preferences</button>
+    </div>
+  </form>
+
+  <!-- Professional settings (Coach and Medical professional; Figma 5 "Settings-monitor") -->
+  <form id="set-pro" class="set-form" hidden novalidate>
+    <div class="page-head">
+      <div><h1>Settings<span class="dot">.</span></h1><p>Manage workspace preferences.</p></div>
+    </div>
+    <section class="card set-card" aria-labelledby="h-workspace">
+      <h2 class="card__title" id="h-workspace">Workspace preferences</h2>
+      <div class="set-inline">
+        <label for="p-units">Units</label>
+        <select class="text-input" id="p-units" name="units"><option value="metric">Metric (km, m)</option><option value="imperial">Imperial (mi, ft)</option></select>
+        <label for="p-lang">Language</label>
+        <select class="text-input" id="p-lang" name="language"><option value="en">English</option><option value="nl">Nederlands</option></select>
+        <button type="submit" class="btn btn--primary">Save</button>
+      </div>
+      <p class="set-note" id="p-status" aria-live="polite">Stored locally in this browser. Translation and imperial units are not implemented in this prototype.</p>
+    </section>
+  </form>
+
+  <footer class="page-foot">
+    <span>Historical training explorer · Endomondo</span>
+    <span>Tempo / Information Organisation · Group 1</span>
+    <span><a href="privacy.html">Privacy</a> <a href="technical.html">Technical</a> <a href="design.html">Design system</a></span>
+  </footer>
 
 </main>
 
-
 </div>
 </div>
 
-<a class="tech-label" href="technical.html">Technical</a>
+<script src="settings.js?v=20261207a"></script>
 </body>
 </html>

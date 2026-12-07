@@ -473,7 +473,7 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 
 /* ---------- SVG charts ---------- */
 .chart { position: relative; margin-top: var(--space-3); }
-.chart svg { display: block; overflow: visible; }
+.chart svg { display: block; overflow: visible; max-width: 100%; height: auto; } /* never wider than the card (phones) */
 .chart text { font-family: var(--font-sans); font-size: 10.8px; fill: #747987; font-variant-numeric: tabular-nums; }
 .chart text.strong { fill: var(--text-primary); font-weight: 600; }
 .chart text.halo { pointer-events: none; paint-order: stroke; stroke: var(--surface-card); stroke-width: 3px; stroke-linejoin: round; }
@@ -481,6 +481,9 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .chart .axis { stroke: var(--chart-axis); stroke-width: 1; }
 .chart .ref { stroke: var(--chart-reference); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .chart .trend { stroke: var(--chart-trend); stroke-width: 2; stroke-linecap: round; fill: none; }
+.chart .cost-area { stroke: none; }
+.chart .cost-stop-top { stop-color: var(--chart-trend); stop-opacity: 0.2; }
+.chart .cost-stop-bottom { stop-color: var(--chart-trend); stop-opacity: 0.02; }
 .chart .flag-zone { fill: var(--chart-flag-zone); }
 .chart .seg-low  { fill: var(--zone-recovery-bg); }
 .chart .seg-mod  { fill: var(--zone-steady-bg); }

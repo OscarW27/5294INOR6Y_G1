@@ -58,9 +58,10 @@
     if (avatar && s && s.role) avatar.textContent = runner ? "A" : s.role.charAt(0);
     var eyebrow = document.querySelector(".shell > .sidebar [data-nav-eyebrow]");
     if (eyebrow) eyebrow.textContent = runner || !s ? "My training" : "Professional";
-    // Runner-only links (Run history); index.html toggles its own in showApp.
+    // Runner-only links (Run history) and professional-only links (Athletes, Activities); index.html toggles its own in showApp.
     if (!document.getElementById("main-nav")) {
       document.querySelectorAll(".shell > .sidebar [data-runner-only]").forEach(function (a) { a.hidden = !runner; });
+      document.querySelectorAll(".shell > .sidebar [data-pro-only]").forEach(function (a) { a.hidden = runner || !(s && s.role); });
     }
     // Basic / Advanced switch on pages other than the dashboard (Settings).
     var sw = document.querySelector("[data-mode-switch]");
