@@ -153,14 +153,35 @@
 .pro-similar b { font-size: var(--font-size-small); color: var(--text-primary); }
 .pro-similar span { font-size: var(--font-size-meta); color: var(--text-secondary); }
 
+/* Shared run analysis page (activity.js): runner #run/<id> (Basic / Advanced) and professional #activity/<id>. */
+.act-page { display: flex; flex-direction: column; gap: var(--grid-gap); margin-top: 24px; }
+.act-page > .pro-hero { margin-top: 0; }
+.act-row { display: grid; gap: var(--grid-gap); align-items: start; }
+.act-row--main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.act-row--even { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.act-side { display: flex; flex-direction: column; gap: var(--grid-gap); }
+.act-terms { margin: 12px 0 0; }
+.act-terms dt { margin-top: 12px; padding-top: 12px; border-top: var(--border-width) solid var(--border-subtle, #ecebf0); font-weight: 700; font-size: 14px; color: var(--text-primary); }
+.act-terms dt:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.act-terms dd { margin: 4px 0 0; font-size: var(--font-size-body); color: var(--text-body); }
+.pro-metrics--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.act-reg .act-reg-band { fill: var(--chart-flag-zone); }
+.act-reg .act-reg-dot { opacity: 0.85; }
+.act-reg a .act-reg-dot { cursor: pointer; }
+.act-reg a:hover .act-reg-dot, .act-reg a:focus-visible .act-reg-dot { fill: var(--chart-focus); opacity: 1; }
+.act-reg .act-reg-this { stroke-width: 2.5; }
+.run-head { margin-top: 0; }
+.run-head .pro-back { display: inline-block; }
+
 @media (max-width: 900px) {
   .pro-hero__stats, .pro-hero__stats--5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pro-obs { grid-template-columns: minmax(0, 1fr); }
   .pro-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #pro-app .ov-row--even { grid-template-columns: minmax(0, 1fr); }
+  #pro-app .ov-row--even, .act-row--main, .act-row--even { grid-template-columns: minmax(0, 1fr); }
+  .pro-metrics--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
   .pro-hero { padding: 20px; }
   .pro-hero .stat__value { font-size: 25px; }
-  .pro-readouts, .pro-metrics { grid-template-columns: minmax(0, 1fr); }
+  .pro-readouts, .pro-metrics, .pro-metrics--3 { grid-template-columns: minmax(0, 1fr); }
 }

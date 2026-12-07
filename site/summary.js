@@ -513,6 +513,18 @@
     };
   }
 
+  // ---- Cardiovascular cost: beats per km per run over time (replaces the internal vs external load card) ----
+  // "Comparable" = earlier runs whose distance is within COST_DIST_TOL of the latest run (all earlier runs if fewer than 3).
+  var COST_RUNS_SHOWN = 12, COST_DIST_TOL = 0.25;
+  function costKpi(ms) {
+    var latest = ms[ms.length - 1], earlier = ms.slice(0, -1);
+    var comp = earlier.filter(function (m) { return Math.abs(m.km - latest.km) <= latest.km * COST_DIST_TOL; });
+    if (comp.length < 3) comp = earlier;
+    var med = comp.length ? median(comp.map(function (m) { return m.beatsPerKm; })) : null;
+    return { latest: latest, comparable: comp.length, median: med, diffPct: med ? (latest.beatsPerKm / med - 1) * 100 : null,
+      recent: ms.slice(-COST_RUNS_SHOWN) };
+  }
+
   // ---- KPI 5: periodized load progression ----
   function periodizedKpi(ms) {
     var byWeek = {};
@@ -729,28 +741,20 @@
       weekZones: weeklyZonesKpi(ms), wide: true
     });
 
-    var k = couplingKpi(ms);
-    lines = ["All " + k.runs + " runs: r(HR, speed) " + (k.rHrSpeed === null ? "n/a" : round(k.rHrSpeed, 2)) +
-      ", r(beats/km, ascent m/km) " + (k.rCostAscent === null ? "n/a" : round(k.rCostAscent, 2)) +
-      ", median " + Math.round(k.medianBeatsPerKm) + " beats/km."];
-    k.recent.slice().reverse().forEach(function (m) {
-      var extra = "; beats/km " + signed((m.beatsPerKm / k.medianBeatsPerKm - 1) * 100, 0) + " % vs median";
-      if (m.seriesR !== null) extra += "; within-run r(HR, speed) " + round(m.seriesR, 2) + " [time-series]";
-      lines.push(buildExpertRunLine(metricTriples(m)).replace(/\.$/, "") + extra + ".");
+    var c = costKpi(ms);
+    lines = ["Cardiovascular cost = average HR x pace (min/km) = heartbeats per km. Latest run " + c.latest.date + ": " + Math.round(c.latest.beatsPerKm) +
+      " beats/km; median of " + plural(c.comparable, "comparable earlier run") + " (distance within " + Math.round(COST_DIST_TOL * 100) + " %) " +
+      (c.median === null ? "n/a" : Math.round(c.median)) + " beats/km" + (c.diffPct === null ? "." : " (" + signed(c.diffPct, 1) + " %).")];
+    c.recent.slice().reverse().forEach(function (m) {
+      lines.push(m.date + ": " + Math.round(m.beatsPerKm) + " beats/km (HR " + Math.round(m.hrMean) + ", pace " + fmtPace(m.pace) + "/km, " + round(m.km, 1) + " km).");
     });
     cards.push({
-      id: "internal_vs_external_load_coupling", title: "Internal vs external load", lines: lines, collapse: 1,
+      id: "cardiovascular_cost", title: "Cardiovascular cost", lines: lines, collapse: 1,
       stats: [
-        { value: k.rHrSpeed === null ? "n/a" : String(round(k.rHrSpeed, 2)), label: "r (HR, speed)" },
-        { value: String(Math.round(k.medianBeatsPerKm)), label: "median beats/km" }
+        { value: Math.round(c.latest.beatsPerKm) + " beats/km", label: "latest run" },
+        { value: c.diffPct === null ? "n/a" : signed(c.diffPct, 1) + " %", label: "vs comparable runs (lower = cheaper)" }
       ],
-      bars: {
-        title: "Beats per km, latest " + k.recent.length + " runs (lower = cheaper)",
-        items: k.recent.map(function (m) {
-          return { label: m.date.slice(5), value: m.beatsPerKm, cls: m.beatsPerKm > k.medianBeatsPerKm * 1.05 ? "warn" : "good",
-            text: Math.round(m.beatsPerKm) + (m.zoneSource === "TimeSeriesZones" ? " (series)" : "") };
-        })
-      }
+      costLine: { points: c.recent.map(function (m) { return { date: m.date, value: m.beatsPerKm }; }), median: c.median }
     });
 
     var p = periodizedKpi(ms);
@@ -835,6 +839,15 @@
       caveat: "Zones are a share of the highest heart rate recorded for you (at least 170 bpm), not lab-tested thresholds, so they are rough. For runs without a heart-rate time series the zones are estimated from the run's average and spread; in our check that estimate was off by about 6 to 10 percentage points. Under each week the chart shows where its zones came from.",
       sources: ["seiler2010", "kenneally2018", "Seshadri2019", "Ni2019"]
     },
+    cardiovascular_cost: {
+      why: [
+        "Cardiovascular cost is the number of heartbeats a run took per kilometre: average heart rate multiplied by pace. Fewer beats for the same distance means the run cost your body less.",
+        "The consensus statement on monitoring training load (Bourdon et al., 2017) recommends looking at internal load (how your body responded) next to external load (what you did). Halson (2014) describes heart-rate responses to a given workload as one way to monitor fatigue.",
+        "Wearable sensors make this heart-rate measure available on every run (Seshadri et al., 2019)."
+      ],
+      caveat: "Hills, heat, wind and pace all change the cost, so the latest run is compared with earlier runs of a similar distance. It is a training signal, not a direct measure of oxygen economy.",
+      sources: ["Bourdon2017", "halson2014", "Seshadri2019", "Ni2019"]
+    },
     internal_vs_external_load_coupling: {
       why: [
         "The consensus statement on monitoring training load (Bourdon et al., 2017) recommends tracking both external load (what you did: distance, speed) and internal load (how your body responded: heart rate), and looking at how the two relate.",
@@ -876,7 +889,7 @@
     sessionTriples: sessionTriples, metricTriples: metricTriples, buildKpiContext: buildKpiContext,
     consistencyKpi: consistencyKpi, weeklyKm: weeklyKm, tidKpi: tidKpi, weeklyZonesKpi: weeklyZonesKpi,
     strainScatter: strainScatter,
-    couplingKpi: couplingKpi, periodizedKpi: periodizedKpi, strainKpi: strainKpi,
+    couplingKpi: couplingKpi, costKpi: costKpi, periodizedKpi: periodizedKpi, strainKpi: strainKpi,
     buildExpertRunLine: buildExpertRunLine, kpiCards: cardsWithReasons,
     SOURCES: SOURCES, CARD_REASONS: CARD_REASONS,
     parseCsv: parseCsv,

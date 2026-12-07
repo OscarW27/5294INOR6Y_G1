@@ -80,7 +80,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 
 <div id="app" class="page" hidden>
-  <div class="page-head">
+  <div id="app-head" class="page-head">
     <div>
       <h1><span id="page-title">Your running journey</span><span class="dot">.</span></h1>
     </div>
@@ -152,6 +152,9 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
     </div>
   </section>
 
+  <!-- One run of the runner's history (index.html#run/<workout id>); filled by activity.js -->
+  <div id="run-detail" hidden></div>
+
   <dialog id="why-dialog" class="why-dialog" aria-labelledby="why-title">
     <div class="why-head">
       <h3 id="why-title">Why we show this</h3>
@@ -174,7 +177,8 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 
 <script src="summary.js?v=20261203c"></script>
-<script src="professional.js?v=20261203a"></script>
+<script src="activity.js?v=20261207a"></script>
+<script src="professional.js?v=20261207a"></script>
 <script>
 // ---------- fake auth (no real backend) ----------
 var SESSION_KEY = "runtracker_session";
@@ -232,29 +236,80 @@ function showLogin() {
 var currentSection = "dashboard";
 
 function sectionFromHash() {
-  return typeof location !== "undefined" && location.hash === "#history" ? "history" : "dashboard";
+  if (typeof location === "undefined") return "dashboard";
+  return location.hash === "#history" ? "history" : /^#run\/\d+$/.test(location.hash) ? "run" : "dashboard";
+}
+function runIdFromHash() {
+  var m = typeof location !== "undefined" && /^#run\/(\d+)$/.exec(location.hash);
+  return m ? m[1] : null;
 }
 
 function showSection(name) {
   var runner = isRunner(getSession());
-  if (name !== "history" || !runner) name = "dashboard";
+  if ((name !== "history" && name !== "run") || !runner) name = "dashboard";
   currentSection = name;
   document.querySelectorAll("#main-nav a").forEach(function (a) {
-    var on = a.dataset.section === name;
+    var on = a.dataset.section === (name === "run" ? "history" : name); // a run page belongs to Activities
     a.classList.toggle("active", on);
     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   document.getElementById("random-run-summary").hidden = !(runner && name === "dashboard");
   document.getElementById("kpi-panel").hidden = !(runner && name === "dashboard");
   document.getElementById("run-history").hidden = !(runner && name === "history");
+  document.getElementById("run-detail").hidden = !(runner && name === "run");
+  var head = document.getElementById("app-head");
+  if (head) head.hidden = runner && name === "run"; // the run page has its own heading
   document.getElementById("pro-app").hidden = runner;
     updateHeader();
   if (!runner) { showProSection(); return; } // professional pages route on their own hash
+  if (name === "run") { showRunDetail(); return; }
+  runRedraw = null;
   // Keep the address in step so refresh / back return to the same section.
   if (typeof history !== "undefined" && history.replaceState && typeof location !== "undefined") {
     var want = name === "history" ? "#history" : "";
     if (location.hash !== want) history.replaceState(null, "", location.pathname + location.search + want);
   }
+}
+
+// Runner activity detail page (Figma 2.1.1 Basic / 3.1.1 Advanced): the shared analysis in activity.js,
+// for one run of the runner's history. Shows the real recorded date (the history list uses made-up recent times).
+var runRedraw = null, runTimer = null;
+function showRunDetail() {
+  var box = document.getElementById("run-detail"), wid = runIdFromHash();
+  runRedraw = null;
+  if (typeof Activity === "undefined" || !wid) return; // absent in the Node test stub
+  box.textContent = "";
+  box.appendChild(el("p", "overview-meta", "Loading your run…"));
+  Promise.all([loadWorkouts(), Activity.loadTraces().catch(function () { return {}; })]).then(function (res) {
+    if (currentSection !== "run" || runIdFromHash() !== wid) return; // the user moved on while loading
+    var rows = res[0], ts = res[1], row = null;
+    for (var i = 0; i < rows.length && !row; i++) if (rows[i].workout_id === wid) row = rows[i];
+    box.textContent = "";
+    var head = el("div", "page-head pro-head run-head"), hb = el("div");
+    var back = el("a", "pro-back", "← All activities"); back.href = "#history";
+    var h1 = el("h1"); h1.appendChild(document.createTextNode(row ? "Your run" : "Run not found")); h1.appendChild(el("span", "dot", "."));
+    var run = row ? Activity.runFromRow(row, ts) : null;
+    hb.appendChild(back); hb.appendChild(h1);
+    hb.appendChild(el("p", "", run ? RunSummary.fmtDay(run.day) + " · Workout " + run.id : "This workout is not in the dataset."));
+    head.appendChild(hb);
+    box.appendChild(head);
+    if (!run) return;
+    var own = Activity.runsFromRows(rows.filter(function (w) { return w.user_id === row.user_id; }), ts);
+    var mode = getRunnerMode(getSession()) === "Expert" ? "advanced" : "basic";
+    document.title = "Tempo · Your run";
+    runRedraw = Activity.render(box, { run: run, runs: own, series: ts[wid] || null, mode: mode,
+      detailHref: function (id) { return "#run/" + id; }, allHref: "#history", allLabel: "View all activities" });
+    if (typeof window !== "undefined" && window.scrollTo) window.scrollTo(0, 0);
+  }).catch(function (err) {
+    box.textContent = "";
+    box.appendChild(el("p", "overview-meta", "Could not load the run: " + err.message));
+  });
+}
+if (typeof window !== "undefined" && window.addEventListener) {
+  window.addEventListener("resize", function () {
+    clearTimeout(runTimer);
+    runTimer = setTimeout(function () { if (runRedraw && currentSection === "run") runRedraw(); }, 150);
+  });
 }
 
 // Professional workspace: rendered by professional.js (absent in the Node test stub).
@@ -321,6 +376,8 @@ document.getElementById("logout-link").addEventListener("click", function (e) {
   localStorage.removeItem(RUNNER_MODE_KEY); // forget the logged-out user's settings
   showLogin();
   document.getElementById("run-history").hidden = true;
+  document.getElementById("run-detail").hidden = true;
+  runRedraw = null;
   document.getElementById("kpi-panel").hidden = true;
   document.getElementById("random-run-summary").hidden = true;
   document.getElementById("pro-app").hidden = true;
@@ -351,6 +408,7 @@ document.getElementById("runner-mode-toggle").addEventListener("click", function
   }
   var session = getSession();
   if (isRunner(session)) renderKpis(session); // Beginner and Expert show different KPI cards
+  if (currentSection === "run") showRunDetail(); // Basic and Advanced run pages differ too
 });
 
 // ---------- last run (runners only; logic in summary.js) (runners only; logic in summary.js) ----------
@@ -381,6 +439,7 @@ function showLastRun(session) {
   document.getElementById("last-run-stats").textContent = "";
   ensureRunHistory().then(function (runs) {
     document.getElementById("whoami").textContent = "Athlete ID " + runs[0].athlete;
+    try { localStorage.setItem("runtracker_athlete", runs[0].athlete); } catch (e) {} // read-only Athlete ID in Settings
     var triples = runs[0].triples; // history is sorted newest first
     currentTriples = triples;
     var mode = getRunnerMode(session);
@@ -438,6 +497,8 @@ function drawKpiCards(cards) {
     if (c.weekZones) div.appendChild(weekZonesChart(c.weekZones));
     if (c.scatter) div.appendChild(strainScatterChart(c.scatter));
     if (c.bars) div.appendChild(barsEl(c.bars));
+    var costBox = null;
+    if (c.costLine) { costBox = el("div"); div.appendChild(costBox); }
     // Lines after the first `collapse` ones go under a "Details" toggle.
     var cut = c.collapse || c.lines.length;
     div.appendChild(linesEl(c.lines.slice(0, cut)));
@@ -450,6 +511,7 @@ function drawKpiCards(cards) {
       div.appendChild(det);
     }
     box.appendChild(div);
+    if (costBox) costBox.appendChild(costLineChart(c.costLine, (div.clientWidth || chartWidth() / 2) - 48));
   });
 }
 
@@ -534,8 +596,10 @@ function fmt1(v) { return (Math.round(v * 10) / 10).toFixed(1); }
 function signedStr(v) { return (v >= 0 ? "+" : "") + fmt1(v); }
 // Wide cards span the KPI grid; subtract the card padding + border.
 function chartWidth() {
+  // Full width of a wide card: grid width minus the card padding (2 x 23px) and border (2 x 1px).
+  // (Was capped at 960px, which left the strain and zone charts short of the card edge on wide screens.)
   var w = document.getElementById("kpi-cards").clientWidth || 640;
-  return Math.max(280, Math.min(w - 34, 960));
+  return Math.max(280, w - 48);
 }
 function niceTicks(lo, hi, count) {
   var raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), n = raw / mag;
@@ -668,6 +732,50 @@ function weekZonesChart(wz) {
         String(Math.round(w.high * 100)), w.source === "estimate" ? "summary estimate" : w.source]
       : [w.label, "0", "0", "–", "–", "–", "rest"];
   })));
+  return wrap;
+}
+
+// Cardiovascular cost card: beats per km of the latest runs as a line (as in the Figma Advanced overview),
+// with the comparable-run median as a dashed reference. Drawn after the card is in the page so it fits the card width.
+function costLineChart(cl, width) {
+  var pts = cl.points, wrap = chartShell("Beats per km, latest " + pts.length + " runs (lower = cheaper)");
+  var W = Math.max(260, width), H = 190, m = { l: 40, r: 12, t: 12, b: 30 }, ph = H - m.t - m.b, pw = W - m.l - m.r;
+  var vals = pts.map(function (p) { return p.value; }).concat(cl.median ? [cl.median] : []);
+  var yt = niceTicks(Math.min.apply(null, vals) - 10, Math.max.apply(null, vals) + 10, 4);
+  function X(i) { return m.l + (pts.length > 1 ? i / (pts.length - 1) : 0.5) * pw; }
+  function Y(v) { return m.t + ph * (1 - (v - yt.lo) / (yt.hi - yt.lo)); }
+  var svg = svgEl("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img",
+    "aria-label": "Beats per kilometre of the latest " + pts.length + " runs; latest " + Math.round(pts[pts.length - 1].value) + "." });
+  yt.ticks.forEach(function (v) {
+    svg.appendChild(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }, "grid"));
+    svg.appendChild(svgText(m.l - 6, Y(v) + 4, String(v), "end"));
+  });
+  var gid = "cost-grad-" + (++chartSeq), defs = svgEl("defs"), lg = svgEl("linearGradient", { id: gid, x1: 0, x2: 0, y1: 0, y2: 1 });
+  lg.appendChild(svgEl("stop", { offset: "0%" }, "cost-stop-top"));
+  lg.appendChild(svgEl("stop", { offset: "100%" }, "cost-stop-bottom"));
+  defs.appendChild(lg); svg.appendChild(defs);
+  var line = pts.map(function (p, i) { return (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p.value).toFixed(1); }).join("");
+  svg.appendChild(svgEl("path", { d: line + "L" + X(pts.length - 1) + "," + (m.t + ph) + "L" + X(0) + "," + (m.t + ph) + "Z", fill: "url(#" + gid + ")" }, "cost-area"));
+  if (cl.median) {
+    svg.appendChild(svgEl("line", { x1: m.l, x2: W - m.r, y1: Y(cl.median), y2: Y(cl.median) }, "ref"));
+  }
+  svg.appendChild(svgEl("path", { d: line }, "trend"));
+  var tip = el("div", "chart-tip");
+  tip.hidden = true;
+  pts.forEach(function (p, i) {
+    var dot = svgEl("circle", { cx: X(i), cy: Y(p.value), r: i === pts.length - 1 ? 4.5 : 3.5 }, "mark dot dot--latest");
+    svg.appendChild(dot);
+    var hit = svgEl("rect", { x: X(i) - pw / pts.length / 2, y: m.t, width: pw / pts.length, height: ph, tabindex: 0,
+      "aria-label": p.date + ": " + Math.round(p.value) + " beats per km" }, "hit");
+    attachTip(wrap, tip, hit, [dot], [Math.round(p.value) + " beats/km", p.date + (cl.median ? " · " + signedStr((p.value / cl.median - 1) * 100) + " % vs comparable median" : "")], X(i), Y(p.value), W);
+    svg.appendChild(hit);
+  });
+  svg.appendChild(svgText(m.l, H - 8, "Earlier", "start"));
+  svg.appendChild(svgText(W - m.r, H - 8, "Latest", "end", "strong"));
+  wrap.appendChild(legendEl([{ cls: "line key-trend", label: "Beats per km per run" }].concat(cl.median ? [{ cls: "line key-ref", label: "Median of comparable runs (" + Math.round(cl.median) + ")" }] : [])));
+  wrap.appendChild(svg);
+  wrap.appendChild(tip);
+  wrap.appendChild(tableView(["Run date", "Beats per km"], pts.map(function (p) { return [p.date, String(Math.round(p.value))]; })));
   return wrap;
 }
 
@@ -1305,9 +1413,11 @@ function renderRunItems(ul, runs, withTime) {
     li.tabIndex = 0;
     li.setAttribute("role", "button");
     li.setAttribute("aria-label", "Open run details: " + RunSummary.formatRun(r) + (withTime ? ", " + fmtWhen(r.when) : ", runner " + r.athlete));
-    li.addEventListener("click", function () { openRunDialog(r, withTime); });
+    // History rows open the run's own page (#run/<id>); other lists keep the quick popup.
+    var open = function () { if (withTime && r.id) location.hash = "#run/" + r.id; else openRunDialog(r, withTime); };
+    li.addEventListener("click", open);
     li.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openRunDialog(r, withTime); }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
     });
     ul.appendChild(li);
   });
@@ -1385,8 +1495,10 @@ function ensureRunHistory() {
   if (historyPromise) return historyPromise;
   setListMessage(ul, "Loading runs…");
   historyPromise = loadWorkouts().then(function (rows) {
-    var uid = null, own = [];
-    for (var tries = 0; tries < 50; tries++) {
+    var uid = null, own = [], wanted = runIdFromHash();
+    if (wanted) rows.forEach(function (r) { if (r.workout_id === wanted) uid = r.user_id; });
+    if (uid) own = rows.filter(function (r) { return r.user_id === uid; });
+    for (var tries = 0; tries < 50 && own.length < HISTORY_SIZE; tries++) {
       uid = rows[Math.floor(Math.random() * rows.length)].user_id;
       own = rows.filter(function (r) { return r.user_id === uid; });
       if (own.length >= HISTORY_SIZE) break;
