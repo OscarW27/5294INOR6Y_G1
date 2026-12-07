@@ -313,6 +313,9 @@ html.sb-collapsed .shell > .sidebar .mode-icon-btn:hover { background: var(--sur
 .chip--stopgo { background: rgba(169, 181, 197, 0.19); color: var(--chip-text); }
 .chip--unclassified { background: rgba(216, 219, 226, 0.4); color: var(--chip-text); }
 .chip--positive { background: var(--green-050); color: var(--green-700); }
+/* Interval tag (RunTags.ipynb): shown next to the run focus chip on interval runs only */
+.chip--interval { background: rgba(217, 189, 121, 0.22); color: #6b5418; cursor: help; }
+.chip-group { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-self: start; }
 
 /* ---------- Stat figures: label, big Manrope number + unit, caption ---------- */
 .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 12px; margin-top: 17px; }

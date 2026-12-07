@@ -85,6 +85,20 @@
     f = focusName(f);
     return el("span", "chip " + (FOCUS[f] ? FOCUS[f].cls : "chip--unclassified"), f || "Unclassified");
   }
+  // "Interval" tag, only for runs the interval detector (Analysis/labeling_interval/RunTags.ipynb) marked as intervals.
+  var INTERVAL_TIP = "Interval session: repeated fast blocks with slower recovery in between, detected from the speed pattern.";
+  function intervalTag() {
+    var t = el("span", "chip chip--interval", "Interval");
+    t.title = INTERVAL_TIP; t.tabIndex = 0; t.setAttribute("aria-label", INTERVAL_TIP);
+    return t;
+  }
+  // Run focus chip, followed by the Interval tag when the run is an interval session.
+  function runTags(r) {
+    var g = el("span", "chip-group");
+    g.appendChild(focusChip(r.focus));
+    if (r.interval) g.appendChild(intervalTag());
+    return g;
+  }
 
   // ---------- data ----------
   // timeseries.csv -> { workout_id: [[t_min, hr|null, speed, altitude], ...] }. Unlike RunSummary.parseTimeseries
@@ -119,7 +133,8 @@
       id: String(w.workout_id), uid: String(w.user_id), date: w.start_date, day: day, week: RS.weekIndex(day),
       dur: dur, dist: dist, speed: speed, pace: speed > 0 ? 60 / speed : null,
       hr: num(w.hr_mean), hrStd: num(w.hr_std), hrMin: num(w.hr_min), hrMax: num(w.hr_max),
-      ascent: num(w.altitude_gain), focus: w.run_focus || "", trace: !!(traced && traced[w.workout_id])
+      ascent: num(w.altitude_gain), focus: w.run_focus || "", trace: !!(traced && traced[w.workout_id]),
+      interval: String(w.interval) === "1" // interval tag from RunTags.ipynb
     };
   }
   function runsFromRows(rows, traced) {
@@ -372,7 +387,7 @@
     var hero = el("section", "pro-hero");
     var hh = el("div", "pro-hero__head"), hl = el("div");
     append(hl, [el("p", "eyebrow", "Activity summary"), el("h2", "pro-hero__title pro-hero__title--sm", pro ? "A look at the session" : "A look at your session")]);
-    append(hh, [hl, focusChip(r.focus)]);
+    append(hh, [hl, runTags(r)]);
     hero.appendChild(hh);
     var g = el("div", "pro-hero__stats pro-hero__stats--5");
     append(g, [stat("Distance", fmt1(r.dist), "km"), stat("Duration", fmt0(r.dur), "min"),
@@ -559,6 +574,7 @@
 
   root.Activity = {
     render: render, regressionChart: regressionChart, hrBaseline: hrBaseline, parseTrace: parseTrace, loadTraces: loadTraces,
-    runFromRow: runFromRow, runsFromRows: runsFromRows, traceStats: traceStats, FOCUS: FOCUS, focusChip: focusChip, HR_FLAG_BPM: HR_FLAG_BPM
+    runFromRow: runFromRow, runsFromRows: runsFromRows, traceStats: traceStats, FOCUS: FOCUS, focusChip: focusChip,
+    intervalTag: intervalTag, runTags: runTags, HR_FLAG_BPM: HR_FLAG_BPM
   };
 })(typeof window !== "undefined" ? window : this);
