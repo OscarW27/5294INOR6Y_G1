@@ -279,7 +279,7 @@ check("Triples: emitted predicates/individuals all exist in site/ontology.ttl; K
 check("Wording: Beginner plain vs Expert compact; same runner, different text", () => {
   const b = RS.kpiCards(ctx, "Beginner"), e = RS.kpiCards(ctx, "Expert");
   assert.deepStrictEqual(b, [], "Basic view has no KPI cards");
-  assert.deepStrictEqual(e.map(c => c.id), ["training_intensity_distribution", "internal_vs_external_load_coupling",
+  assert.deepStrictEqual(e.map(c => c.id), ["training_intensity_distribution", "cardiovascular_cost",
     "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
   assert.ok(/^TID /.test(e[0].lines[0]));
 });
@@ -304,8 +304,10 @@ check("Visual data: stats/zones/bars match the KPI values", () => {
   assert.deepStrictEqual(z.map(r => r.label), ["All 10 runs", "Time-series (1 run)", "Summary estimate (9 runs)"]);
   z.forEach(r => near(r.low + r.mod + r.high, 1, 1e-9));
   near(z[1].low, rawZones[SERIES_ID].low, 1e-9);
-  assert.strictEqual(e[1].bars.items.length, 5);
-  near(e[1].bars.items[4].value, 167.25 * 60 / 11.22, 1e-9); // bars are chronological: latest run last
+  const cl = e[1].costLine.points;
+  assert.ok(cl.length >= 3 && cl.length <= 12, "cost line: up to 12 recent runs");
+  near(cl[cl.length - 1].value, 167.25 * 60 / 11.22, 1e-9); // chronological: latest run last
+  assert.ok(e[1].costLine.median > 0);
   const p = e[2].bars.items;
   assert.deepStrictEqual(p.map(i => i.label), WEEKS8.map(l => l.slice(5)));
   const clsOf = st => st === "balanced" ? "good" : st === "n/a" ? "mute" : st === "high" ? "bad" : "warn";
@@ -431,6 +433,17 @@ function findAll(node, pred, out) { out = out || []; node.children.forEach(c => 
 const liTexts = card => findAll(card, e => e.tag === "li").map(li => li.textContent);
 const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].children : []).map(c => c.dataset.kpi); // Basic view draws no cards
 
+check("Interval tag data: workouts.csv 'interval' column is 0/1 and matches Analysis/labeling_interval/RunTags.csv", () => {
+  const rows = RS.parseCsv(wText);
+  assert.ok(rows.every(r => r.interval === "0" || r.interval === "1"), "interval is 0 or 1 on every run");
+  const tags = {};
+  fs.readFileSync(path.join(ROOT, "Analysis/labeling_interval/RunTags.csv"), "utf8").split(/\r?\n/).slice(1).forEach(l => {
+    if (!l) return; const c = l.split(","); tags[c[0]] = c[12] === "True"; // column 12 = is_interval
+  });
+  assert.ok(rows.every(r => (r.interval === "1") === !!tags[r.workout_id]), "same flag as RunTags.csv");
+  assert.strictEqual(rows.filter(r => r.interval === "1").length, 6321);
+});
+
 (async function partB() {
   // Pin the random history pick to runner UID so the dashboard assertions stay deterministic.
   const allRows = RS.parseCsv(fs.readFileSync(path.join(ROOT, "site/data/workouts.csv"), "utf8"));
@@ -450,6 +463,19 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
     assert.ok(/real start dates/.test(env.dom.byId["kpi-meta"].textContent));
   });
 
+  check("Activities list: Interval tag next to the run focus chip exactly on interval runs", () => {
+    const own = allRows.filter(r => String(r.user_id) === UID), ids = new Set(own.filter(r => r.interval === "1").map(r => r.workout_id));
+    const items = findAll(env.dom.byId["run-history-list"], e => (e.className || "") === "run-item");
+    assert.strictEqual(items.length, 10);
+    items.forEach(li => {
+      const tag = findAll(li, e => /chip--interval/.test(e.className || ""));
+      assert.ok(tag.length <= 1);
+      assert.strictEqual(tag.length === 1, /interval session/.test(li.getAttribute("aria-label")), "tag and screen-reader label agree");
+      if (tag.length) assert.strictEqual(tag[0].textContent, "Interval");
+    });
+    assert.ok(ids.size > 0 || items.every(li => !/interval session/.test(li.getAttribute("aria-label"))));
+  });
+
   check("streak calendar card: visible, 26 columns x 7 day cells with level classes and tooltips", () => {
     const card = env.dom.byId["streak-card"];
     assert.strictEqual(card.hidden, false);
@@ -463,7 +489,7 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
   clickMode(env, "Expert");
   await settle(600);
   check("toggle to Expert re-renders: 4 expert KPI cards, timeseries fetched, same runner", () => {
-    assert.deepStrictEqual(cardIds(env), ["training_intensity_distribution", "internal_vs_external_load_coupling",
+    assert.deepStrictEqual(cardIds(env), ["training_intensity_distribution", "cardiovascular_cost",
       "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
     assert.ok(env.fetchLog.some(u => /timeseries/.test(u)));
     assert.ok(env.dom.byId["kpi-meta"].textContent.indexOf("Runner 3083777") === 0);
@@ -490,7 +516,8 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
     const bars = has(cards[0], "zonebar");
     assert.strictEqual(bars.length, 3);
     bars.forEach(b => { assert.strictEqual(b.children.length, 3); near(b.children.reduce((a, s) => a + parseFloat(s.style.width), 0), 100, 1e-6); });
-    assert.strictEqual(has(cards[1], "bar-row").length, 5);
+    const costDots = findAll(cards[1], e => /(^| )dot( |$)/.test((e.getAttribute && e.getAttribute("class")) || "")); assert.ok(costDots.length >= 3 && costDots.length <= 12, "cost line: one dot per recent run");
+    assert.ok(/beats ?\/ ?km/i.test(cards[1].textContent), cards[1].textContent.slice(0, 120));
     has(cards[2], "bar-fill").forEach(f => assert.ok(parseFloat(f.style.width) >= 0 && parseFloat(f.style.width) <= 100));
     assert.strictEqual(findAll(cards[3], e => e.tag === "details" && e.className !== "chart-table").length, 1); // + the chart's own "Table view"
     assert.strictEqual(findAll(cards[3], e => e.tag === "li").filter(li => /FLAG/.test(li.textContent)).length, FLAGGED.length); // none flagged
@@ -568,7 +595,7 @@ const cardIds = env => (env.dom.byId["kpi-cards"] ? env.dom.byId["kpi-cards"].ch
   const adv = bootDashboard({ runtracker_session: JSON.stringify({ role: "Advanced runner" }) });
   await settle(900);
   check("Advanced runner starts in Expert mode: expert cards for the history runner", () => {
-    assert.deepStrictEqual(cardIds(adv), ["training_intensity_distribution", "internal_vs_external_load_coupling",
+    assert.deepStrictEqual(cardIds(adv), ["training_intensity_distribution", "cardiovascular_cost",
       "periodized_load_progression", "physiological_strain_and_fatigue_indicators"]);
   });
 
