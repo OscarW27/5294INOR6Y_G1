@@ -1,10 +1,6 @@
-// Run summary: maps a workouts.csv row to ontology-style triples
-// (site/ontology.ttl, written here with prefix endo:) and builds one sentence from them.
-// Plain JS, no libraries. Works in the browser (globals) and in Node (module.exports).
 (function (root) {
   "use strict";
 
-  // CSV column -> ontology datatype property
   var COLUMN_TO_PREDICATE = {
     duration_min:  "durationMinutes",
     hr_mean:       "hrMean",
@@ -16,8 +12,6 @@
     distance_km:   "distanceKm"
   };
 
-  // Run focus: per-run k-means label (CSV run_focus = rdfs:label of the :RunFocus individual,
-  // from data/labelled_dataset.json). ML-found data, not computed from the summary metrics.
   var FOCUS = {
     "Continuous": {
       key: "Continuous", short: "continuous",
@@ -31,7 +25,6 @@
   var FOCUS_BY_KEY = {};
   Object.keys(FOCUS).forEach(function (label) { FOCUS_BY_KEY[FOCUS[label].key] = FOCUS[label]; });
 
-  // Parse workouts.csv (no quoted fields) into an array of row objects.
   function parseCsv(text) {
     var lines = text.split(/\r?\n/);
     var header = lines[0].split(",");
@@ -46,7 +39,6 @@
     return rows;
   }
 
-  // Row -> array of {s, p, o} plain-object triples.
   function rowToTriples(row) {
     var s = "endo:Workout_" + row.workout_id;
     var triples = [
@@ -68,7 +60,6 @@
     return undefined;
   }
 
-  // Run focus of a run (from its runFocus triple), or undefined for an unlabelled run.
   function focusOf(triples) {
     var o = obj(triples, "runFocus");
     return o === undefined ? undefined : FOCUS_BY_KEY[String(o).replace("endo:", "")];
@@ -76,29 +67,13 @@
 
   function round(n, d) { var f = Math.pow(10, d); return Math.round(n * f) / f; }
 
-  // mode: "Beginner" | "Expert"
   function buildSummary(triples, mode) {
     var dur = obj(triples, "durationMinutes");
     var dist = obj(triples, "distanceKm");
     var hrMean = obj(triples, "hrMean");
-    var hrStd = obj(triples, "hrStd");
-    var spd = obj(triples, "speedMean");
     var up = obj(triples, "altitudeGain");
     var focus = focusOf(triples);
 
-    if (mode === "Expert") {
-      var parts = [];
-      if (hrMean !== undefined) {
-        parts.push("HR mean " + Math.round(hrMean) + (hrStd !== undefined ? " (sd " + round(hrStd, 1) + ")" : ""));
-      }
-      if (spd !== undefined) parts.push("speed mean " + round(spd, 1) + " km/h");
-      if (up !== undefined) parts.push("ascent " + Math.round(up) + " m");
-      var head = (focus ? focus.key : "RunningWorkout") + (dist !== undefined ? " " + round(dist, 1) + " km" : "") +
-        (dur !== undefined ? " / " + Math.round(dur) + " min" : "");
-      return head + (parts.length ? "; " + parts.join(", ") : "") + ".";
-    }
-
-    // Beginner: plain words, explain terms, flowing sentences.
     var s;
     if (dist !== undefined && dur !== undefined) {
       s = "You ran " + round(dist, 1) + " km in " + Math.round(dur) + " minutes. ";
@@ -117,9 +92,6 @@
     return s.trim();
   }
 
-  // ---- run history / search helpers (all derived from triples) ----
-
-  // Triples -> { id, athlete, cls, label, minutes, km } (minutes/km may be null).
   function runInfo(triples) {
     var focus = focusOf(triples);
     var dur = obj(triples, "durationMinutes");
@@ -139,14 +111,13 @@
       " — " + (info.km === null ? "? km" : info.km.toFixed(1) + " km");
   }
 
-  // Map every row through rowToTriples once; each entry gets a lowercase search string.
   function buildIndex(rows) {
     var out = [];
     for (var i = 0; i < rows.length; i++) {
       var t = rowToTriples(rows[i]);
       if (!t) continue;
       var info = runInfo(t);
-      info.row = rows[i]; // triples are rebuilt on demand when a run is opened
+      info.row = rows[i];
       info.hay = ("runner " + info.athlete + " athlete " + info.athlete + " #" + info.id + " " +
         info.label + " " + info.cls + " " + formatRun(info)).toLowerCase();
       out.push(info);
@@ -154,7 +125,6 @@
     return out;
   }
 
-  // All whitespace-separated terms must appear. Returns at most `limit` matches plus the total.
   function searchIndex(index, query, limit) {
     var terms = String(query).toLowerCase().split(/\s+/).filter(Boolean);
     var hits = [], total = 0;
@@ -168,31 +138,6 @@
     return { hits: hits, total: total };
   }
 
-  // =====================================================================
-  // Running dashboard KPIs (data/running_dashboard_kpis.json), one runner at a time.
-  // All maths uses the REAL start_date / duration / HR columns of workouts.csv (and
-  // timeseries.csv when the workout is in it) - never the fabricated run-history timestamps.
-  //
-  // Documented choices (my own cutoffs; the KPI file gives none):
-  //  - Reference max HR (age is unknown, so no 220-age): the runner's highest hr_max over all
-  //    their runs, floored at HRMAX_FLOOR (170) so a runner who never ran hard is not scored
-  //    against a too-low ceiling.
-  //  - HR zones, as a fraction of that reference: low < 80 %, moderate 80-90 %, high >= 90 %
-  //    (three-zone model in the spirit of seiler2010: mostly-low "polarized/pyramidal" target ~80 % low).
-  //  - Zone source per run: time-series (time-weighted by the gap to the next sample) when the
-  //    workout is in timeseries.csv; otherwise ESTIMATED from the summary: HR is taken as a normal
-  //    curve with mean hr_mean, sd hr_std (or (hr_max-hr_mean)/2 if hr_std is 0), cut off at
-  //    hr_min / hr_max and renormalised; the zone shares are the curve's mass in each zone.
-  //  - Load (training impulse style, Edwards-like): minutes x (1 x low + 2 x moderate + 3 x high share).
-  //    "Intensity score" = load / minutes (1 = all low ... 3 = all high).
-  //  - Acute load = load of the ISO week (7 days); chronic = mean weekly load of that week and the
-  //    3 before it (28 days). Ratio acute/chronic: < 0.8 low, 0.8-1.3 balanced, > 1.3 high.
-  //  - Strain: expected HR for a run's speed = least-squares line HR~speed over the runner's
-  //    earlier runs (all but the latest 6; all runs if fewer than 5 earlier ones; plain mean HR
-  //    if the speeds do not vary). A run is flagged when HR is >= 5 bpm above expected.
-  //  - TID window = the runner's latest 10 runs; week tables = latest 8 ISO weeks up to the week
-  //    of the runner's last run (the data is historical, so "now" = that last run).
-  // =====================================================================
   var DAY_MS = 86400000;
   var HRMAX_FLOOR = 170;
   var ZONE_LOW_MAX = 0.80;
@@ -205,16 +150,14 @@
   var STRAIN_FLAG_BPM = 5;
   var DRIFT_MIN_MINUTES = 20;
   var COUPLING_SHOWN = 5;
-  var LOW_SHARE_TARGET = 0.80; // ~80 % low-intensity share of polarized/pyramidal training (Seiler 2010)
+  var LOW_SHARE_TARGET = 0.80;
 
   function pad2k(n) { return n < 10 ? "0" + n : "" + n; }
   function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
   function pct(x) { return Math.round(x * 100); }
   function signed(n, d) { var v = round(n, d); return (v > 0 ? "+" : "") + v; }
 
-  // Calendar day number (days since 1970-01-01, UTC) of "YYYY-MM-DD"; NaN if not a date.
   function parseDay(s) { return Math.floor(Date.parse(s + "T00:00:00Z") / DAY_MS); }
-  // ISO week index: weeks start on Monday; index * 7 is that week's Thursday (day 0 = Thursday).
   function weekIndex(day) { return Math.floor((day + 3) / 7); }
   function weekLabel(wi) {
     var thu = wi * 7;
@@ -233,7 +176,6 @@
     var b = a.slice().sort(function (x, y) { return x - y; }), n = b.length;
     return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : NaN;
   }
-  // Least squares y = a + b x; null if x does not vary or fewer than 2 points.
   function linfit(xs, ys) {
     var n = xs.length;
     if (n < 2) return null;
@@ -254,8 +196,6 @@
     return sxy / Math.sqrt(sxx * syy);
   }
 
-  // All usable runs of one runner from the parsed CSV rows, oldest first.
-  // A row needs a valid date, duration > 0, speed > 0, hr_mean > 0 and a distance.
   function userRuns(rows, uid) {
     var id = String(uid), out = [];
     for (var i = 0; i < rows.length; i++) {
@@ -275,7 +215,6 @@
     return out;
   }
 
-  // timeseries.csv text -> { workout_id: [[t_min, hr, speed, altitude], ...] } sorted by time.
   function parseTimeseries(text) {
     var lines = text.split(/\r?\n/), head = lines[0].split(","), map = {};
     var iw = head.indexOf("workout_id"), it = head.indexOf("t_min"), ih = head.indexOf("heart_rate"),
@@ -291,7 +230,6 @@
     return map;
   }
 
-  // Each sample counts for the time until the next one (last sample: 0). Equal weights if all 0.
   function sampleWeights(s) {
     var w = [], sum = 0, i;
     for (i = 0; i < s.length; i++) { w.push(i < s.length - 1 ? s[i + 1][0] - s[i][0] : 0); sum += w[i]; }
@@ -307,7 +245,7 @@
     return { low: z[0] / tot, mod: z[1] / tot, high: z[2] / tot };
   }
 
-  function normCdf(x) { // Abramowitz-Stegun 7.1.26 erf approximation
+  function normCdf(x) {
     var sign = x < 0 ? -1 : 1, a = Math.abs(x) / Math.SQRT2, t = 1 / (1 + 0.3275911 * a);
     var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
     return 0.5 * (1 + sign * y);
@@ -326,7 +264,6 @@
     return { low: (F(c1) - F(lo)) / total, mod: (F(c2) - F(c1)) / total, high: (F(hi) - F(c2)) / total };
   }
 
-  // First half vs second half (by time) of the run: change of the HR/speed ratio, in percent.
   function seriesDrift(s, minutes) {
     if (minutes < DRIFT_MIN_MINUTES || s.length < 10) return null;
     var w = sampleWeights(s), mid = (s[0][0] + s[s.length - 1][0]) / 2;
@@ -347,7 +284,6 @@
     return m;
   }
 
-  // Per-run derived metrics. series = timeseries rows of this workout or undefined.
   function runMetrics(run, ref, series) {
     var hasSeries = !!series && series.length >= 2;
     var zones = hasSeries ? zonesFromSeries(series, ref) : zonesFromSummary(run, ref);
@@ -368,29 +304,12 @@
     return m;
   }
 
-  // Triples for the beginner session summary (existing mapping + start date and pace).
   function sessionTriples(run) {
     var t = rowToTriples(run.row) || [{ s: "endo:Workout_" + run.id, p: "rdf:type", o: "endo:RunningWorkout" }];
-    var s = "endo:Workout_" + run.id;
-    t.push({ s: s, p: "startDate", o: run.date });
-    t.push({ s: s, p: "paceMinPerKm", o: 60 / run.speed });
+    t.push({ s: "endo:Workout_" + run.id, p: "startDate", o: run.date });
     return t;
   }
 
-  // Triples for the expert metrics: session triples + zones, zone source, load, cardiac cost, drift.
-  function metricTriples(m) {
-    var t = sessionTriples(m.run), s = "endo:Workout_" + m.id;
-    t.push({ s: s, p: "lowZoneShare", o: m.zones.low });
-    t.push({ s: s, p: "moderateZoneShare", o: m.zones.mod });
-    t.push({ s: s, p: "highZoneShare", o: m.zones.high });
-    t.push({ s: s, p: "zoneSource", o: "endo:" + m.zoneSource });
-    t.push({ s: s, p: "trainingLoad", o: m.load });
-    t.push({ s: s, p: "beatsPerKm", o: m.beatsPerKm });
-    if (m.drift !== null) t.push({ s: s, p: "hrDriftPct", o: m.drift });
-    return t;
-  }
-
-  // Build everything the cards need for one runner. tsMap may be null (no time series loaded).
   function buildKpiContext(rows, uid, tsMap) {
     var runs = userRuns(rows, uid);
     if (!runs.length) return null;
@@ -399,8 +318,6 @@
     return { athlete: String(uid), runs: runs, metrics: metrics, ref: ref, tsLoaded: !!tsMap };
   }
 
-  // ---- KPI 1: weekly consistency and persistence ----
-  // Kilometres per ISO week for the last n weeks up to the runner's last run (weeks without runs are 0).
   function weeklyKm(runs, n) {
     var byWeek = {}, last = weekIndex(runs[runs.length - 1].day), out = [];
     runs.forEach(function (r) {
@@ -439,7 +356,6 @@
     };
   }
 
-  // ---- KPI 3: training intensity distribution ----
   function aggregateZones(list) {
     if (!list.length) return null;
     var min = 0, z = { low: 0, mod: 0, high: 0 };
@@ -458,7 +374,6 @@
     };
   }
 
-  // Per ISO week (same 8-week window as KPI 5): minute-weighted zone shares and where the zones came from.
   function weeklyZonesKpi(ms) {
     var byWeek = {};
     ms.forEach(function (m) {
@@ -481,14 +396,14 @@
     return { weeks: weeks, target: LOW_SHARE_TARGET, lowShare: tot.minutes > 0 ? tot.low / tot.minutes : null };
   }
 
-  // ---- expert one-line run description (from triples) ----
-  function buildExpertRunLine(triples) {
+  function buildExpertRunLine(triples, m) {
     var cls = String(obj(triples, "rdf:type")).replace("endo:", "");
     var dist = obj(triples, "distanceKm"), dur = obj(triples, "durationMinutes"), spd = obj(triples, "speedMean"),
-        hr = obj(triples, "hrMean"), pace = obj(triples, "paceMinPerKm"), bpk = obj(triples, "beatsPerKm"),
-        up = obj(triples, "altitudeGain"), lo = obj(triples, "lowZoneShare"), mo = obj(triples, "moderateZoneShare"),
-        hi = obj(triples, "highZoneShare"), load = obj(triples, "trainingLoad"),
-        src = String(obj(triples, "zoneSource")).replace("endo:", "") === "TimeSeriesZones" ? "time-series" : "summary estimate";
+        hr = obj(triples, "hrMean"), up = obj(triples, "altitudeGain"),
+        pace = m ? m.pace : undefined, bpk = m ? m.beatsPerKm : undefined,
+        lo = m ? m.zones.low : undefined, mo = m ? m.zones.mod : undefined, hi = m ? m.zones.high : undefined,
+        load = m ? m.load : undefined,
+        src = m && m.zoneSource === "TimeSeriesZones" ? "time-series" : "summary estimate";
     var parts = [];
     if (spd !== undefined) parts.push("speed " + round(spd, 1) + " km/h" + (pace !== undefined ? " (" + fmtPace(pace) + "/km)" : ""));
     if (hr !== undefined) parts.push("HR " + Math.round(hr) + (bpk !== undefined ? " (" + Math.round(bpk) + " beats/km)" : ""));
@@ -501,7 +416,6 @@
       (dur !== undefined ? " / " + Math.round(dur) + " min" : "") + (parts.length ? "; " + parts.join(", ") : "") + ".";
   }
 
-  // ---- KPI 4: internal vs external load coupling ----
   function couplingKpi(ms) {
     var up = ms.filter(function (m) { return m.ascentPerKm !== null; });
     var med = median(ms.map(function (m) { return m.beatsPerKm; }));
@@ -513,7 +427,6 @@
     };
   }
 
-  // ---- KPI 5: periodized load progression ----
   function periodizedKpi(ms) {
     var byWeek = {};
     ms.forEach(function (m) {
@@ -538,7 +451,6 @@
     return { weeks: weeks, kmPerWeekTrend: kmFit ? kmFit.b : null, intensityTrend: inFit ? inFit.b : null };
   }
 
-  // ---- KPI 6: physiological strain and fatigue ----
   function strainKpi(ms) {
     var recent = ms.slice(-STRAIN_RECENT), base = ms.slice(0, ms.length - recent.length), usedAll = false;
     if (base.length < STRAIN_BASELINE_MIN) { base = ms; usedAll = true; }
@@ -557,7 +469,6 @@
     };
   }
 
-  // Every run as a dot (HR vs speed) plus the expected-HR line of KPI 6; the latest runs are the ones judged.
   function strainScatter(ms, s) {
     var latest = {};
     s.rows.forEach(function (r) { latest[r.m.id] = r; });
@@ -576,12 +487,9 @@
 
   function zoneText(a) { return "low " + pct(a.low) + " / mod " + pct(a.mod) + " / high " + pct(a.high) + " %"; }
 
-  // ---- Overview cards (Tempo design): all from the runner's real workouts.csv rows ----
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function dayParts(day) { var d = new Date(day * DAY_MS); return { d: d.getUTCDate(), m: MONTHS[d.getUTCMonth()], y: d.getUTCFullYear() }; }
-  // "18 Nov 2014"
   function fmtDay(day) { var p = dayParts(day); return p.d + " " + p.m + " " + p.y; }
-  // "12–18 Nov 2014", "28 Oct – 3 Nov 2014", "29 Dec 2014 – 4 Jan 2015"
   function fmtRange(a, b) {
     var x = dayParts(a), y = dayParts(b);
     if (x.y !== y.y) return fmtDay(a) + " – " + fmtDay(b);
@@ -589,12 +497,10 @@
     return x.d + "–" + y.d + " " + y.m + " " + y.y;
   }
 
-  // The ISO week (Mon-Sun) of the runner's last recorded run: distance, time, runs, average pace
-  // (total minutes / total km) and the latest streak of weeks in a row with a run.
   function latestWeekKpi(runs) {
     var w = weekIndex(runs[runs.length - 1].day), km = 0, minutes = 0, sessions = 0;
     runs.forEach(function (r) { if (weekIndex(r.day) === w) { km += r.km; minutes += r.minutes; sessions++; } });
-    var monday = w * 7 - 3; // weekIndex * 7 is that week's Thursday
+    var monday = w * 7 - 3;
     return {
       label: weekLabel(w), range: fmtRange(monday, monday + 6),
       km: km, minutes: minutes, sessions: sessions, pace: km > 0 ? minutes / km : null,
@@ -602,12 +508,7 @@
     };
   }
 
-  // GitHub-style streak calendar data: per-day score = run minutes x km, in the trailing 26 weeks (about 6 months)
-  // up to the runner's last run (the data is historical, so "now" would show an empty calendar).
-  // level 1-4 scales with the busiest day (level = ceil(4 * score / max)); 0 = no runs that day.
   var STREAK_WEEKS = 26;
-  // scoreOf(run) is optional: when given (Advanced: training load per run) a day's score is the sum
-  // of its runs' scores instead of run minutes x km.
   function streakCalendar(runs, scoreOf) {
     var byDay = {}, max = 0;
     runs.forEach(function (r) {
@@ -628,8 +529,6 @@
     return { byDay: byDay, max: max, firstWeek: lastWeek - STREAK_WEEKS + 1, lastWeek: lastWeek, weeks: STREAK_WEEKS };
   }
 
-  // Share of the runner's runs per run focus (the CSV run_focus label); unlabelled runs are counted as unclassified.
-  // Also per focus: pace (total minutes / total km) and mean heart rate, for the Advanced comparison.
   function focusMix(runs) {
     var counts = { "Continuous": 0, "Stop-and-go": 0, "Unclassified": 0 }, acc = {};
     runs.forEach(function (r) {
@@ -645,8 +544,6 @@
     });
   }
 
-  // Advanced profile: this runner's athlete-level features (users.csv) next to the mean of their
-  // running pattern (k-means cluster). Pace in min/km, beats per km = mean HR x pace.
   function patternProfile(userRows, uid) {
     var id = String(uid), me = null, groups = {}, all = {};
     function feats(r) {
@@ -668,21 +565,20 @@
     if (!me) return null;
     var others = Object.keys(groups).filter(function (l) { return l !== me.label; })[0];
     var mean = function (g) { var o = {}; keys.forEach(function (k) { o[k] = g.sum[k] / g.n; }); return o; };
-    // Strip range = 5th to 95th percentile of all clustered runners, so a few extreme runners
-    // do not squeeze everyone else into one corner (values outside are pinned to the ends).
-    var lo = {}, hi = {};
+    var lo = {}, hi = {}, below = {};
     keys.forEach(function (k) {
       var v = all[k].slice().sort(function (a, b) { return a - b; });
       lo[k] = v[Math.floor(0.05 * (v.length - 1))];
       hi[k] = v[Math.ceil(0.95 * (v.length - 1))];
+      var lt = 0, eq = 0;
+      v.forEach(function (x) { if (x < me.f[k]) lt++; else if (x === me.f[k]) eq++; });
+      below[k] = v.length > 1 ? (lt + (eq - 1) / 2) / (v.length - 1) : 0.5;
     });
     return { label: me.label, text: PATTERNS[me.label], me: me.f, group: mean(groups[me.label]), groupSize: groups[me.label].n,
-      otherLabel: others || null, other: others ? mean(groups[others]) : null, lo: lo, hi: hi };
+      total: all[keys[0]].length, otherLabel: others || null, other: others ? mean(groups[others]) : null,
+      lo: lo, hi: hi, below: below };
   }
 
-  // Athlete-level running pattern (users.csv running_pattern, from the k-means clustering of athletes).
-  // The text describes the cluster as a group (from the rdfs:comment of each :RunningPattern in ontology.ttl),
-  // not this one runner.
   var PATTERNS = {
     "Efficient & consistent": "Runners in this pattern run more often and further, at a steadier pace, and cover more distance per heartbeat.",
     "Fast starter / developing": "Runners in this pattern run less often, shorter and slower, with a more uneven pace and more heart-rate drift during a run."
@@ -697,16 +593,13 @@
     return null;
   }
 
-  // Cards for the chosen mode: [{ id, title, lines: [string], placeholder? }]
   function kpiCards(ctx, mode) {
     var runs = ctx.runs, ms = ctx.metrics, cards = [], lines;
 
     if (mode !== "Expert") {
-      // Basic view: no KPI cards (the dashboard shows the last run, its comparison and the calendar).
       return cards;
     }
 
-    // Expert: compact.
     var t = tidKpi(ms);
     lines = ["TID " + t.from + " to " + t.to + " (" + plural(t.all.runs, "run") + ", " + Math.round(t.all.minutes) + " min): " + zoneText(t.all) +
       "; ref HRmax " + Math.round(ctx.ref) + ", cuts <" + pct(ZONE_LOW_MAX) + " / " + pct(ZONE_LOW_MAX) + "-" + pct(ZONE_MOD_MAX) + " / >=" + pct(ZONE_MOD_MAX) + " %."];
@@ -715,17 +608,16 @@
     lines.push("Source summary estimate (hr_mean/hr_std/hr_min/hr_max): " +
       (t.estimated ? plural(t.estimated.runs, "run") + ", " + Math.round(t.estimated.minutes) + " min: " + zoneText(t.estimated) : "none") + ".");
     lines.push("Low share " + pct(t.all.low) + " % vs ~80 % polarized/pyramidal target.");
-    var zoneRows = [{ label: "All " + plural(t.all.runs, "run"), z: t.all }];
-    if (t.series) zoneRows.push({ label: "Time-series (" + plural(t.series.runs, "run") + ")", z: t.series });
-    if (t.estimated) zoneRows.push({ label: "Summary estimate (" + plural(t.estimated.runs, "run") + ")", z: t.estimated });
+    var low = t.all.low, verdict = pct(low) + " % of your running time (" + plural(t.all.runs, "run") + ") was easy, " +
+      (low > 0.85 ? "more than the ~80 % guideline." : low < 0.75 ? "less than the ~80 % guideline." : "close to the ~80 % guideline.");
     cards.push({
-      id: "training_intensity_distribution", title: "Training intensity distribution", lines: lines, collapse: 1,
+      id: "training_intensity_distribution", title: "Training intensity distribution", lines: lines, collapse: 0,
+      verdict: verdict,
       stats: [
-        { value: pct(t.all.low) + " %", label: "low (target ~80 %)" },
-        { value: pct(t.all.mod) + " %", label: "moderate" },
-        { value: pct(t.all.high) + " %", label: "high" }
+        { value: pct(t.all.low) + " %", label: "Low (< " + pct(ZONE_LOW_MAX) + " % HRmax)" },
+        { value: pct(t.all.mod) + " %", label: "Moderate (" + pct(ZONE_LOW_MAX) + "–" + pct(ZONE_MOD_MAX) + " %)" },
+        { value: pct(t.all.high) + " %", label: "High (≥ " + pct(ZONE_MOD_MAX) + " %)" }
       ],
-      zones: zoneRows.map(function (r) { return { label: r.label, low: r.z.low, mod: r.z.mod, high: r.z.high }; }),
       weekZones: weeklyZonesKpi(ms), wide: true
     });
 
@@ -736,19 +628,27 @@
     k.recent.slice().reverse().forEach(function (m) {
       var extra = "; beats/km " + signed((m.beatsPerKm / k.medianBeatsPerKm - 1) * 100, 0) + " % vs median";
       if (m.seriesR !== null) extra += "; within-run r(HR, speed) " + round(m.seriesR, 2) + " [time-series]";
-      lines.push(buildExpertRunLine(metricTriples(m)).replace(/\.$/, "") + extra + ".");
+      lines.push(buildExpertRunLine(sessionTriples(m.run), m).replace(/\.$/, "") + extra + ".");
     });
+    var med = k.medianBeatsPerKm, lastRun = k.recent[k.recent.length - 1];
+    var vsMed = function (v) { return (v / med - 1) * 100; };
+    var lastDiff = vsMed(lastRun.beatsPerKm);
     cards.push({
-      id: "internal_vs_external_load_coupling", title: "Internal vs external load", lines: lines, collapse: 1,
+      id: "internal_vs_external_load_coupling", title: "Internal vs external load", lines: lines, collapse: 0, wide: true,
+      verdict: "Your last run cost " + Math.round(lastRun.beatsPerKm) + " heartbeats per km, " +
+        (Math.abs(lastDiff) < 5 ? "about your usual " + Math.round(med) + "." :
+          Math.abs(Math.round(lastDiff)) + " % " + (lastDiff < 0 ? "fewer" : "more") + " than your usual " + Math.round(med) + ".") +
+        " Fewer heartbeats per km means more efficient running.",
       stats: [
-        { value: k.rHrSpeed === null ? "n/a" : String(round(k.rHrSpeed, 2)), label: "r (HR, speed)" },
-        { value: String(Math.round(k.medianBeatsPerKm)), label: "median beats/km" }
+        { value: String(Math.round(lastRun.beatsPerKm)), label: "Heartbeats per km, last run" },
+        { value: String(Math.round(med)), label: "Your usual (median of " + k.runs + " runs)" }
       ],
       bars: {
-        title: "Beats per km, latest " + k.recent.length + " runs (lower = cheaper)",
+        title: "Heartbeats per km, last " + k.recent.length + " runs",
+        legend: [{ cls: "good", label: "Usual or better" }, { cls: "warn", label: "More than 5 % above usual" }],
         items: k.recent.map(function (m) {
-          return { label: m.date.slice(5), value: m.beatsPerKm, cls: m.beatsPerKm > k.medianBeatsPerKm * 1.05 ? "warn" : "good",
-            text: Math.round(m.beatsPerKm) + (m.zoneSource === "TimeSeriesZones" ? " (series)" : "") };
+          return { label: m.date.slice(5), value: m.beatsPerKm, cls: m.beatsPerKm > med * 1.05 ? "warn" : "good",
+            text: Math.round(m.beatsPerKm) + " (" + signed(vsMed(m.beatsPerKm), 0) + " %)" };
         })
       }
     });
@@ -762,17 +662,34 @@
         (w.ratio === null ? " = n/a" : " = " + round(w.ratio, 2) + " " + w.status) + ".");
     });
     var lastW = p.weeks[p.weeks.length - 1];
+    var STATUS_WORD = { balanced: "In balance", high: "Big jump", low: "Lighter week", "n/a": "n/a" };
+    var trend = p.kmPerWeekTrend;
+    var loadText = {
+      balanced: "This week's training load is in line with your 4-week average.",
+      high: "This week's training load is well above your 4-week average: a big jump.",
+      low: "This week's training load is well below your 4-week average: a lighter week.",
+      "n/a": "Not enough recent training to compare this week."
+    }[lastW.status];
+    var trendText = trend === null ? "" : Math.abs(trend) < 0.5
+      ? " Your weekly distance has been steady over the last " + WEEKS_SHOWN + " weeks."
+      : " Your weekly distance is " + (trend > 0 ? "rising" : "falling") + " by about " + round(Math.abs(trend), 1) + " km per week.";
     cards.push({
-      id: "periodized_load_progression", title: "Periodized load progression", lines: lines, collapse: 1,
+      id: "periodized_load_progression", title: "Periodized load progression", lines: lines, collapse: 0, wide: true,
+      verdict: loadText + trendText,
       stats: [
-        { value: p.kmPerWeekTrend === null ? "n/a" : signed(p.kmPerWeekTrend, 1), label: "km/week trend per week" },
-        { value: lastW.ratio === null ? "n/a" : String(round(lastW.ratio, 2)), label: "acute/chronic, latest week (" + lastW.status + ")" }
+        { value: round(lastW.km, 1) + " km", label: "Distance, latest week (" + lastW.label.slice(5) + ")" },
+        { value: STATUS_WORD[lastW.status], label: "Load vs 4-week average" + (lastW.ratio === null ? "" : " (" + round(lastW.ratio, 2) + "×)") }
       ],
       bars: {
-        title: "Weekly km (colour = acute/chronic balance)",
+        title: "Distance per week, last " + WEEKS_SHOWN + " weeks",
+        legend: [
+          { cls: "good", label: "In balance (" + ACWR_LOW + "–" + ACWR_HIGH + "× average)" },
+          { cls: "bad", label: "Big jump (> " + ACWR_HIGH + "×)" },
+          { cls: "warn", label: "Lighter week (< " + ACWR_LOW + "×)" }
+        ],
         items: p.weeks.map(function (w) {
           return { label: w.label.slice(5), value: w.km, cls: w.status === "balanced" ? "good" : w.status === "n/a" ? "mute" : w.status === "high" ? "bad" : "warn",
-            text: w.sessions ? round(w.km, 1) + " km, " + (w.ratio === null ? "n/a" : round(w.ratio, 2)) : "rest" };
+            text: w.sessions ? round(w.km, 1) + " km" : "rest" };
         })
       }
     });
@@ -806,7 +723,6 @@
     return cards;
   }
 
-  // Reasoning popups: bib keys match site/sources.bib (the /sources page anchors on these keys).
   var SOURCES = {
     Ni2019: { cite: "Ni et al. (2019)", title: "Modeling heart rate and activity data for personalized fitness recommendation (FitRec: the Endomondo data on this dashboard)", link: "https://doi.org/10.1145/3308558.3313643" },
     Lee2014: { cite: "Lee et al. (2014)", title: "Leisure-time running reduces all-cause and cardiovascular mortality risk", link: "https://doi.org/10.1016/j.jacc.2014.04.058" },
@@ -822,7 +738,14 @@
     halson2014: { cite: "Halson (2014)", title: "Monitoring training load to understand fatigue in athletes", link: "https://doi.org/10.1007/s40279-014-0253-z" },
     Seshadri2019: { cite: "Seshadri et al. (2019)", title: "Wearable sensors for monitoring the physiological and biochemical profile of the athlete", link: "https://doi.org/10.1038/s41746-019-0150-9" },
     Bodin2003: { cite: "Bodin & Hartig (2003)", title: "Does the outdoor environment matter for psychological restoration gained through running?", link: "https://doi.org/10.1016/S1469-0292(01)00038-3" },
-    tegart2025: { cite: "Tegart et al. (2025)", title: "Runnability: a scoping review", link: "https://doi.org/10.3390/ijerph22010071" }
+    tegart2025: { cite: "Tegart et al. (2025)", title: "Runnability: a scoping review", link: "https://doi.org/10.3390/ijerph22010071" },
+    Timmerman2024: { cite: "Timmerman et al. (2024)", title: "Athlete monitoring perspectives of sports coaches and support staff: a scoping review", link: "https://doi.org/10.1177/17479541241247131" },
+    Shneiderman1996: { cite: "Shneiderman (1996)", title: "The eyes have it: a task by data type taxonomy for information visualizations", link: "https://doi.org/10.1109/VL.1996.545307" },
+    vanWijk1999: { cite: "van Wijk & van Selow (1999)", title: "Cluster and calendar based visualization of time series data", link: "https://doi.org/10.1109/INFVIS.1999.801851" },
+    Javed2010: { cite: "Javed et al. (2010)", title: "Graphical perception of multiple time series", link: "https://doi.org/10.1109/TVCG.2010.162" },
+    Abbiss2008: { cite: "Abbiss & Laursen (2008)", title: "Describing and understanding pacing strategies during athletic competition", link: "https://doi.org/10.2165/00007256-200838030-00004" },
+    Buchheit2014: { cite: "Buchheit (2014)", title: "Monitoring training status with HR measures: do all roads lead to Rome?", link: "https://doi.org/10.3389/fphys.2014.00073" },
+    Smyth2022: { cite: "Smyth et al. (2022)", title: "Decoupling of internal and external workload during a marathon: an analysis of durability in 82,303 recreational runners", link: "https://doi.org/10.1007/s40279-022-01680-5" }
   };
 
   var CARD_REASONS = {
@@ -869,11 +792,10 @@
   }
 
   var api = {
-    // KPIs
     parseDay: parseDay, weekIndex: weekIndex, weekLabel: weekLabel, fmtPace: fmtPace,
     userRuns: userRuns, parseTimeseries: parseTimeseries, refHrMax: refHrMax,
     zonesFromSeries: zonesFromSeries, zonesFromSummary: zonesFromSummary, runMetrics: runMetrics,
-    sessionTriples: sessionTriples, metricTriples: metricTriples, buildKpiContext: buildKpiContext,
+    sessionTriples: sessionTriples, buildKpiContext: buildKpiContext,
     consistencyKpi: consistencyKpi, weeklyKm: weeklyKm, tidKpi: tidKpi, weeklyZonesKpi: weeklyZonesKpi,
     strainScatter: strainScatter,
     couplingKpi: couplingKpi, periodizedKpi: periodizedKpi, strainKpi: strainKpi,
@@ -886,7 +808,6 @@
     formatRun: formatRun,
     buildIndex: buildIndex,
     searchIndex: searchIndex,
-    // Overview cards
     fmtDay: fmtDay, fmtRange: fmtRange, latestWeekKpi: latestWeekKpi, streakCalendar: streakCalendar, focusMix: focusMix,
     runningPattern: runningPattern, patternProfile: patternProfile, focusOf: focusOf
   };

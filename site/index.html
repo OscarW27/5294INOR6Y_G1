@@ -7,9 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
-<link rel="stylesheet" href="css/tokens.css?v=20261130b">
-<link rel="stylesheet" href="css/components.css?v=20261203y">
-<script src="sidebar.js?v=20261130b"></script>
+<link rel="stylesheet" href="css/tokens.css?v=20261207p">
+<link rel="stylesheet" href="css/components.css?v=20261207t">
+<script src="sidebar.js?v=20261207q"></script>
 <script id="auth-gate">
 // No sidebar until a workspace is picked; set before the first paint so the welcome screen never flashes it.
 try { if (!localStorage.getItem("runtracker_session")) document.documentElement.classList.add("logged-out"); }
@@ -35,13 +35,15 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
   <nav class="side-nav" id="main-nav" aria-label="Site">
     <a href="#dashboard" data-section="dashboard" aria-current="page" class="active"><i class="nav-icon nav-icon--overview" aria-hidden="true"></i><span class="nav-label">Overview</span></a>
     <a href="#history" data-section="history" data-runner-only hidden><i class="nav-icon nav-icon--activity" aria-hidden="true"></i><span class="nav-label">Activities</span></a>
+    <a href="#athletes" data-pro-section="athletes" data-pro-only hidden><i class="nav-icon nav-icon--athletes" aria-hidden="true"></i><span class="nav-label">Athletes</span></a>
+    <a href="#activities" data-pro-section="activities" data-pro-only hidden><i class="nav-icon nav-icon--activity" aria-hidden="true"></i><span class="nav-label">Activities</span></a>
   </nav>
   <nav class="side-nav side-nav--bottom" aria-label="Account">
     <a href="settings.html"><i class="nav-icon nav-icon--settings" aria-hidden="true"></i><span class="nav-label">Settings</span></a>
-    <div class="athlete">
+    <button type="button" id="athlete-switch" class="athlete" title="Load another athlete">
       <span id="avatar" class="avatar" aria-hidden="true">A</span>
       <span class="athlete-text"><b id="whoami" class="brand-sub"></b><span id="whoami-sub"></span></span>
-    </div>
+    </button>
     <a href="#" id="logout-link" title="Log out and choose another workspace"><i class="nav-icon nav-icon--logout" aria-hidden="true"></i><span class="nav-label">Log out</span></a>
   </nav>
 </aside>
@@ -80,13 +82,12 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
   <div class="page-head">
     <div>
       <h1><span id="page-title">Your running journey</span><span class="dot">.</span></h1>
+      <p id="page-sub" hidden></p>
     </div>
   </div>
 
-  <section id="pro-empty" class="card empty-card" hidden>
-    <h2 class="card__title">Nothing to show yet</h2>
-    <p class="card__text">The professional views (groups, athlete records and collective workload) are not built in this prototype: the dataset has no coach or patient groups.</p>
-  </section>
+  <!-- Professional workspace (Coach / Medical professional): views drawn by professional.js -->
+  <div id="pro-root" class="pro-root" hidden></div>
 
   <section id="kpi-panel" hidden>
     <p id="kpi-meta" class="overview-meta" aria-live="polite" hidden>Loading KPIs…</p>
@@ -102,6 +103,7 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
         <p id="random-run-text" class="card__text" aria-live="polite">Loading your last run…</p>
         <div id="last-run-stats" class="stat-row"></div>
         <div id="last-run-compare" class="compare" hidden></div>
+        <div id="basic-zones" hidden></div>
       </section>
     </div>
     <div id="kpi-cards" class="kpi-cards"></div>
@@ -172,7 +174,8 @@ catch (e) { document.documentElement.classList.add("logged-out"); }
 </div>
 </div>
 
-<script src="summary.js?v=20261203c"></script>
+<script src="summary.js?v=20261207"></script>
+<script src="professional.js?v=20261207e"></script>
 <script>
 // ---------- fake auth (no real backend) ----------
 var SESSION_KEY = "runtracker_session";
@@ -234,8 +237,17 @@ function sectionFromHash() {
 }
 
 function showSection(name) {
-  var runner = isRunner(getSession());
-  if (name !== "history" || !runner) name = "dashboard";
+  var session = getSession(), runner = isRunner(session);
+  document.getElementById("pro-root").hidden = runner;
+  if (!runner) {
+    // Professional workspace: professional.js routes on the address (#athletes, #activities, #athlete/<id>, #activity/<id>).
+    ["random-run-summary", "kpi-panel", "run-history"].forEach(function (id) { document.getElementById(id).hidden = true; });
+    currentSection = "dashboard";
+    updateHeader(); // the page title comes from professional.js
+    if (typeof ProWorkspace !== "undefined") ProWorkspace.route(session);
+    return;
+  }
+  if (name !== "history") name = "dashboard";
   currentSection = name;
   document.querySelectorAll("#main-nav a").forEach(function (a) {
     var on = a.dataset.section === name;
@@ -245,8 +257,7 @@ function showSection(name) {
   document.getElementById("random-run-summary").hidden = !(runner && name === "dashboard");
   document.getElementById("kpi-panel").hidden = !(runner && name === "dashboard");
   document.getElementById("run-history").hidden = !(runner && name === "history");
-  document.getElementById("pro-empty").hidden = runner;
-    updateHeader();
+  updateHeader();
   // Keep the address in step so refresh / back return to the same section.
   if (typeof history !== "undefined" && history.replaceState && typeof location !== "undefined") {
     var want = name === "history" ? "#history" : "";
@@ -267,7 +278,8 @@ function updateHeader() {
   if (!session || !session.role) return;
   var runner = isRunner(session), mode = runner ? getRunnerMode(session) : null;
   var h = !runner ? HEADINGS.pro : currentSection === "history" ? HEADINGS.history : HEADINGS[mode];
-  document.getElementById("page-title").textContent = h[0];
+  if (runner || typeof ProWorkspace === "undefined") document.getElementById("page-title").textContent = h[0]; // professional.js sets its own
+  if (runner) document.getElementById("page-sub").hidden = true;
   document.getElementById("whoami-sub").textContent = runner ? MODE_LABEL[mode] : "Professional workspace";
   document.getElementById("avatar").textContent = runner ? "A" : session.role.charAt(0);
 }
@@ -279,10 +291,12 @@ function showApp(session) {
   app.hidden = false;
   app.dataset.theme = session.role;
   document.getElementById("whoami").textContent = isRunner(session) ? "Runner" : session.role; // sidebar person block
+  document.getElementById("athlete-switch").hidden = !isRunner(session); // professionals have no person block
   document.getElementById("runner-mode-toggle").hidden = !isRunner(session);
   document.getElementById("runner-mode-btn").hidden = !isRunner(session);
   if (isRunner(session)) setRunnerModeButtons(getRunnerMode(session));
   document.querySelectorAll("#main-nav a[data-runner-only]").forEach(function (a) { a.hidden = !isRunner(session); });
+  document.querySelectorAll("#main-nav a[data-pro-only]").forEach(function (a) { a.hidden = isRunner(session); });
   showSection(sectionFromHash());
   if (isRunner(session)) {
     showLastRun(session); // also builds/shows the run history (once per page load)
@@ -310,6 +324,7 @@ document.getElementById("logout-link").addEventListener("click", function (e) {
   e.preventDefault();
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(RUNNER_MODE_KEY); // forget the logged-out user's settings
+  if (typeof ProWorkspace !== "undefined") ProWorkspace.reset(); // also forgets the professional filters
   showLogin();
   document.getElementById("run-history").hidden = true;
   document.getElementById("kpi-panel").hidden = true;
@@ -317,6 +332,25 @@ document.getElementById("logout-link").addEventListener("click", function (e) {
   if (typeof history !== "undefined" && history.replaceState && typeof location !== "undefined" && location.hash) {
     history.replaceState(null, "", location.pathname + location.search); // next login starts on the dashboard
   }
+});
+
+// Athlete block in the sidebar: pick another random athlete and reload the last run, activities and overview.
+var athleteLoading = false;
+document.getElementById("athlete-switch").addEventListener("click", function () {
+  var session = getSession();
+  if (!isRunner(session) || athleteLoading || !historyRuns) return; // wait until the current athlete has loaded
+  athleteLoading = true;
+  var btn = this;
+  btn.setAttribute("aria-busy", "true");
+  historyRuns = null;
+  historyPromise = null;
+  document.getElementById("whoami").textContent = "Loading athlete…";
+  showLastRun(session);
+  renderKpis(session);
+  ensureRunHistory().catch(function () {}).then(function () {
+    athleteLoading = false;
+    btn.removeAttribute("aria-busy");
+  });
 });
 
 // Collapsed sidebar: the icon button clicks the other segment, so both controls share one code path.
@@ -422,14 +456,15 @@ function drawKpiCards(cards) {
       head.appendChild(why);
     }
     div.appendChild(head);
+    if (c.verdict) div.appendChild(el("p", "kpi-verdict", c.verdict));
     if (c.stats) div.appendChild(statsEl(c.stats));
     if (c.zones) div.appendChild(zonesEl(c.zones));
     if (c.weekZones) div.appendChild(weekZonesChart(c.weekZones));
     if (c.scatter) div.appendChild(strainScatterChart(c.scatter));
     if (c.bars) div.appendChild(barsEl(c.bars));
     // Lines after the first `collapse` ones go under a "Details" toggle.
-    var cut = c.collapse || c.lines.length;
-    div.appendChild(linesEl(c.lines.slice(0, cut)));
+    var cut = c.collapse != null ? c.collapse : c.lines.length;
+    if (cut > 0) div.appendChild(linesEl(c.lines.slice(0, cut)));
     if (c.lines.length > cut) {
       var det = document.createElement("details");
       var sum = document.createElement("summary");
@@ -491,6 +526,7 @@ function barsEl(bars) {
   var wrap = el("div", "kpi-bars"), max = 0;
   bars.items.forEach(function (it) { if (it.value > max) max = it.value; });
   wrap.appendChild(el("div", "kpi-sub", bars.title));
+  if (bars.legend) wrap.appendChild(legendEl(bars.legend.map(function (l) { return { cls: "bar-key " + l.cls, label: l.label }; })));
   bars.items.forEach(function (it) {
     var row = el("div", "bar-row");
     row.appendChild(el("span", "", it.label));
@@ -524,7 +560,7 @@ function signedStr(v) { return (v >= 0 ? "+" : "") + fmt1(v); }
 // Wide cards span the KPI grid; subtract the card padding + border.
 function chartWidth() {
   var w = document.getElementById("kpi-cards").clientWidth || 640;
-  return Math.max(280, Math.min(w - 34, 960));
+  return Math.max(280, w - 34);
 }
 function niceTicks(lo, hi, count) {
   var raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), n = raw / mag;
@@ -593,18 +629,15 @@ function chartShell(title) {
   return wrap;
 }
 
-var SOURCE_SHORT = { "estimate": "est.", "time-series": "series", "mixed": "mixed", "rest": "" };
-
 // Chart 4: per-week 100 % stacked columns (low bottom, moderate, high) with the ~80 % low reference line.
 function weekZonesChart(wz) {
-  var wrap = chartShell("Time in heart rate zones per week, last " + wz.weeks.length + " weeks");
+  var wrap = chartShell("Per week, last " + wz.weeks.length + " weeks");
   wrap.appendChild(legendEl([
-    { cls: "key-low", label: "Low (< 80 % HRmax)" },
-    { cls: "key-mod", label: "Moderate (80–90 %)" },
-    { cls: "key-high", label: "High (≥ 90 %)" },
-    { cls: "line key-ref", label: Math.round(wz.target * 100) + " % low-intensity reference" }
+    { cls: "key-low", label: "Low" },
+    { cls: "key-mod", label: "Moderate" },
+    { cls: "key-high", label: "High" }
   ]));
-  var W = chartWidth(), H = 210, m = { l: 40, r: 56, t: 14, b: 38 }, ph = H - m.t - m.b, pw = W - m.l - m.r;
+  var W = chartWidth(), H = 240, m = { l: 40, r: 64, t: 14, b: 24 }, ph = H - m.t - m.b, pw = W - m.l - m.r;
   var base = m.t + ph;
   function y(p) { return m.t + ph * (1 - p); }
   var svg = svgEl("svg", { width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img",
@@ -616,13 +649,12 @@ function weekZonesChart(wz) {
   });
   var tip = el("div", "chart-tip");
   tip.hidden = true;
-  var slot = pw / wz.weeks.length, bw = Math.min(24, slot * 0.6), GAP = 2;
+  var slot = pw / wz.weeks.length, bw = Math.min(72, slot * 0.55), GAP = 2;
   // Narrow (phone) charts: label every other week (always the latest) and leave rest weeks empty, so labels do not collide.
   var narrow = slot < 40, last = wz.weeks.length - 1;
   wz.weeks.forEach(function (w, i) {
     var cx = m.l + slot * (i + 0.5), x0 = cx - bw / 2;
     if (!narrow || (last - i) % 2 === 0) svg.appendChild(svgText(cx, base + 15, w.label.slice(5), "middle"));
-    svg.appendChild(svgText(cx, base + 29, SOURCE_SHORT[w.source], "middle"));
     if (!w.runs) { if (!narrow) svg.appendChild(svgText(cx, base - 6, "rest", "middle")); return; }
     var parts = [["low", "seg-low"], ["mod", "seg-mod"], ["high", "seg-high"]].filter(function (p) { return w[p[0]] * ph >= 0.5; });
     var y0 = base, marks = [];
@@ -648,9 +680,6 @@ function weekZonesChart(wz) {
   svg.appendChild(svgText(W - m.r + 6, y(wz.target) + 4, Math.round(wz.target * 100) + " % low", "start", "strong"));
   wrap.appendChild(svg);
   wrap.appendChild(tip);
-  wrap.appendChild(el("p", "chart-note",
-    "Each column is one week (minute-weighted). The green part reaching the line means about 80 % easy running. " +
-    "Under the week: est. = zones estimated from the run summary, series = measured from the heart-rate time series."));
   wrap.appendChild(tableView(["Week", "Runs", "Minutes", "Low %", "Moderate %", "High %", "Zones from"], wz.weeks.map(function (w) {
     return w.runs
       ? [w.label, String(w.runs), String(Math.round(w.minutes)), String(Math.round(w.low * 100)), String(Math.round(w.mod * 100)),
@@ -661,7 +690,7 @@ function weekZonesChart(wz) {
 }
 
 // Chart 6: every run as heart rate vs speed, with the expected-HR line and the flag zone (>= +5 bpm above it).
-function strainScatterChart(sc) {
+function strainScatterChart(sc, width, note) {
   var pts = sc.points, wrap = chartShell("Heart rate vs speed, all " + pts.length + " runs");
   var nLatest = pts.filter(function (p) { return p.group === "latest"; }).length;
   wrap.appendChild(legendEl([
@@ -677,7 +706,7 @@ function strainScatterChart(sc) {
   var hy = [];
   pts.forEach(function (p) { hy.push(p.hr, p.expected + sc.flagBpm); });
   var yt = niceTicks(Math.min.apply(null, pts.map(function (p) { return Math.min(p.hr, p.expected); })) - 3, Math.max.apply(null, hy) + 3, 5);
-  var W = chartWidth(), H = 270, m = { l: 48, r: 16, t: 12, b: 42 }, ph = H - m.t - m.b, pw = W - m.l - m.r;
+  var W = width || chartWidth(), H = 270, m = { l: 48, r: 16, t: 12, b: 42 }, ph = H - m.t - m.b, pw = W - m.l - m.r;
   function X(v) { return m.l + (v - xt.lo) / (xt.hi - xt.lo) * pw; }
   function Y(v) { return m.t + ph * (1 - (v - yt.lo) / (yt.hi - yt.lo)); }
   var flagged = pts.filter(function (p) { return p.flag; }).length;
@@ -748,7 +777,7 @@ function strainScatterChart(sc) {
   });
   wrap.appendChild(svg);
   wrap.appendChild(tip);
-  wrap.appendChild(el("p", "chart-note", sc.model === "line"
+  wrap.appendChild(el("p", "chart-note", note ? note : sc.model === "line"
     ? "The line is the heart rate you usually have at each speed (fitted on the earlier runs). A latest run far above it cost more heart beats than usual for that speed."
     : "Speeds hardly vary between the earlier runs, so the expected heart rate is their mean."));
   wrap.appendChild(tableView(["Date", "Speed km/h", "Pace /km", "HR bpm", "Expected bpm", "Difference", "Group"], pts.slice().reverse().map(function (p) {
@@ -797,6 +826,17 @@ if (typeof window !== "undefined" && window.addEventListener) {
       if (lastCards && !document.getElementById("kpi-panel").hidden) drawKpiCards(lastCards);
     }, 150);
   });
+  // The cards are often drawn while the panel is still hidden (width 0, so charts fall back to 640 px);
+  // redraw once the card grid gets its real width, and whenever that width changes (e.g. sidebar toggle).
+  if (typeof ResizeObserver === "function") {
+    var kpiW = 0;
+    new ResizeObserver(function () {
+      var w = document.getElementById("kpi-cards").clientWidth;
+      if (!lastCards || !w || Math.abs(w - kpiW) < 2) return;
+      kpiW = w;
+      drawKpiCards(lastCards);
+    }).observe(document.getElementById("kpi-cards"));
+  }
 }
 
 // A trailing " FLAG" in a line becomes a red badge.
@@ -844,10 +884,12 @@ function renderKpis(session) {
     lastKpiCtx = ctx;
     arrangeOverview(mode);
     drawWeekCard();
-    drawMixCard(ctx, mode);
     drawProfileCard(ctx.athlete, token, mode);
-    drawStreakCard(ctx, mode);
-    if (mode !== "Expert") drawWeeklyKmCard(ctx); // Advanced shows weekly km in the training-load card instead
+    if (mode !== "Expert") { // Advanced has no run-focus, calendar or weekly-km cards
+      drawMixCard(ctx, mode);
+      drawStreakCard(ctx, mode);
+      drawWeeklyKmCard(ctx);
+    }
     drawKpiCards(RunSummary.kpiCards(ctx, mode));
   }).catch(function (err) {
     if (token !== kpiToken) return;
@@ -886,14 +928,18 @@ function fmtHours(min) {
 }
 
 // Basic: run-focus card on its own row, calendar next to weekly kilometres.
-// Advanced: weekly kilometres is replaced by the training-load card, so run focus sits next to the calendar.
+// Advanced: no run-focus, calendar or weekly-kilometres cards (both rows hidden).
 function arrangeOverview(mode) {
-  var expert = mode === "Expert", mix = document.getElementById("mix-card");
-  var mixRow = document.getElementById("mix-row"), calRow = document.getElementById("calendar-row");
-  if (expert) calRow.appendChild(mix); else mixRow.appendChild(mix);
-  mixRow.hidden = expert;
-  var km = document.getElementById("weekly-km-card");
-  if (expert) { km.textContent = ""; km.hidden = true; }
+  var expert = mode === "Expert";
+  document.getElementById("mix-row").hidden = expert;
+  document.getElementById("calendar-row").hidden = expert;
+  if (expert) {
+    ["mix-card", "streak-card", "weekly-km-card"].forEach(function (id) {
+      var box = document.getElementById(id);
+      box.textContent = "";
+      box.hidden = true;
+    });
+  }
 }
 
 function clearOverviewCards() {
@@ -1006,6 +1052,8 @@ function drawLastRunFacts(triples) {
   stats.textContent = "";
   var km = get("distanceKm"), min = get("durationMinutes"), hr = get("hrMean"), up = get("altitudeGain");
   var expert = getRunnerMode(getSession() || {}) === "Expert";
+  if (expert) { stats.hidden = true; lastRunFacts = { id: String(get("workoutId")), km: km, minutes: min, hrMean: hr, ascent: up }; drawWeekCard(); return; }
+  stats.hidden = false;
   if (km !== undefined) stats.appendChild(statEl("Distance", (Math.round(km * 10) / 10).toFixed(1), "km"));
   if (min !== undefined) stats.appendChild(statEl("Duration", String(Math.round(min)), "min"));
   if (km > 0 && min > 0) stats.appendChild(statEl("Pace", RunSummary.fmtPace(min / km), "/km"));
@@ -1017,8 +1065,8 @@ function drawLastRunFacts(triples) {
   drawWeekCard();
 }
 
-// Comparison inside the Last run card: the newest run set against the ISO week it belongs to
-// (the runner's last real week) and against the runner's weekly average.
+// Last run card extras: Expert gets the per-run averages comparison; Beginner gets the
+// heart-rate zone bar (this run vs your average) on top of the Last run section.
 function cmpRow(label, value, note, share, endText) {
   var row = el("div", "cmp-row");
   row.appendChild(el("span", "cmp-label", label));
@@ -1039,60 +1087,47 @@ function drawWeekCard() {
   var ctx = lastKpiCtx, run = lastRunFacts, box = document.getElementById("last-run-compare");
   if (!ctx || !run) return; // wait until both the shown run and the KPI data are there
   box.textContent = "";
-  if (getRunnerMode(getSession() || {}) === "Expert") { drawAdvancedCompare(ctx, run, box); return; }
-  var head = el("div", "cmp-head");
-  head.appendChild(el("h3", "cmp-title", "Compared with your weekly averages"));
-  head.appendChild(el("span", "cmp-sub", "Your last run against your average week"));
-  box.appendChild(head);
-  // Weekly averages over the runner's active weeks (weeks with at least one run).
-  var weeks = {}, sum = { km: 0, minutes: 0, ascent: 0, hr: 0 };
-  ctx.runs.forEach(function (r) {
-    weeks[RunSummary.weekIndex(r.day)] = 1;
-    sum.km += r.km; sum.minutes += r.minutes; sum.ascent += r.ascent; sum.hr += r.hrMean;
+  if (getRunnerMode(getSession() || {}) === "Expert") {
+    document.getElementById("basic-zones").hidden = true;
+    drawAdvancedCompare(ctx, run, box); return;
+  }
+  // Beginner: the heart-rate zone bar (this run vs your average) on top of the Last run section.
+  box.hidden = true; // the Advanced comparison box (with its own divider) must not linger after a mode switch
+  var bz = document.getElementById("basic-zones");
+  bz.textContent = "";
+  var me = null;
+  for (var i = 0; i < ctx.metrics.length; i++) if (String(ctx.metrics[i].id) === run.id) { me = ctx.metrics[i]; break; }
+  var zsum = { low: 0, mod: 0, high: 0 };
+  ctx.metrics.forEach(function (m) {
+    zsum.low += m.zones.low * m.minutes; zsum.mod += m.zones.mod * m.minutes; zsum.high += m.zones.high * m.minutes;
   });
-  var n = Object.keys(weeks).length;
-  var avg = { km: sum.km / n, minutes: sum.minutes / n, ascent: sum.ascent / n, hr: sum.hr / ctx.runs.length };
-  var f1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
-  var f0 = function (x) { return String(Math.round(x)); };
-  // One row: the run's value against the weekly average, with a direction word and a bar.
-  function row(label, val, unit, avgVal, fmt, over, under) {
-    if (val === undefined || isNaN(val)) return;
-    var d = Math.round((val - avgVal) * 10) / 10, same = Math.abs(val - avgVal) < (fmt === f0 ? 0.5 : 0.05);
-    var note = same ? "right on the weekly average"
-      : fmt(Math.abs(val - avgVal)) + " " + unit + " " + (d > 0 ? over : under) + " the weekly average";
-    box.appendChild(cmpRow(label, fmt(val) + " " + unit, note, avgVal > 0 ? val / Math.max(val, avgVal) : 0,
-      "avg " + fmt(avgVal) + " " + unit));
-  }
-  row("Distance", run.km, "km", avg.km, f1, "over", "under");
-  row("Duration", run.minutes, "min", avg.minutes, f0, "over", "under");
-  if (run.km > 0 && run.minutes > 0 && sum.km > 0) {
-    var rp = run.minutes / run.km, ap = sum.minutes / sum.km, dsec = Math.round((rp - ap) * 60);
-    box.appendChild(cmpRow("Pace", RunSummary.fmtPace(rp) + " /km",
-      Math.abs(dsec) < 1 ? "right on your average pace" : Math.abs(dsec) + " s/km " + (dsec < 0 ? "faster" : "slower") + " than your average pace",
-      Math.min(ap / rp, rp / ap), "avg " + RunSummary.fmtPace(ap) + " /km")); // bar = how close to the average pace
-  }
-  row("Avg. HR", run.hrMean, "bpm", avg.hr, f0, "above", "below");
-  row("Ascent", run.ascent, "m", avg.ascent, f0, "over", "under");
-  box.hidden = false;
+  var ztot = zsum.low + zsum.mod + zsum.high;
+  if (me && ztot > 0) {
+    bz.appendChild(zonesEl([
+      { label: "This run", low: me.zones.low, mod: me.zones.mod, high: me.zones.high },
+      { label: "Your average", low: zsum.low / ztot, mod: zsum.mod / ztot, high: zsum.high / ztot }
+    ]));
+    var znote = me.zoneSource === "TimeSeriesZones"
+      ? "Zones from the recorded heart-rate time series."
+      : "Zones estimated from this run's average and spread of heart rate (no time series recorded).";
+    bz.appendChild(el("p", "cmp-note", znote + " Reference max heart rate " + Math.round(ctx.ref) + " bpm."));
+    bz.hidden = false;
+  } else bz.hidden = true;
 }
 
-// Advanced comparison: the last run against the runner's per-run averages (efficiency, not volume),
-// then its time in heart-rate zones next to the runner's average split.
+// Advanced comparison: the last run against the runner's per-run averages (efficiency, not volume).
 function drawAdvancedCompare(ctx, run, box) {
   var ms = ctx.metrics, n = ms.length;
   var head = el("div", "cmp-head");
   head.appendChild(el("h3", "cmp-title", "Compared with your averages"));
   head.appendChild(el("span", "cmp-sub", "Per-run averages over your " + n + " recorded runs"));
   box.appendChild(head);
-  var sum = { km: 0, minutes: 0, hr: 0, bpk: 0, apk: 0, apkN: 0, low: 0, mod: 0, high: 0 };
+  var sum = { km: 0, minutes: 0, hr: 0, bpk: 0, apk: 0, apkN: 0 };
   ms.forEach(function (m) {
     sum.km += m.km; sum.minutes += m.minutes; sum.hr += m.hrMean; sum.bpk += m.beatsPerKm;
     if (m.ascentPerKm !== null) { sum.apk += m.ascentPerKm; sum.apkN++; }
-    sum.low += m.zones.low * m.minutes; sum.mod += m.zones.mod * m.minutes; sum.high += m.zones.high * m.minutes;
   });
   var avg = { pace: sum.minutes / sum.km, hr: sum.hr / n, bpk: sum.bpk / n, apk: sum.apkN ? sum.apk / sum.apkN : null };
-  var me = null;
-  for (var i = 0; i < n; i++) if (String(ms[i].id) === run.id) { me = ms[i]; break; }
   var f0 = function (x) { return String(Math.round(x)); };
   if (run.km > 0 && run.minutes > 0) {
     var rp = run.minutes / run.km, dsec = Math.round((rp - avg.pace) * 60);
@@ -1117,19 +1152,6 @@ function drawAdvancedCompare(ctx, run, box) {
     box.appendChild(cmpRow("Climb / km", f0(apk) + " m",
       Math.abs(apk - avg.apk) < 0.5 ? "as hilly as usual" : (apk > avg.apk ? "hillier" : "flatter") + " than usual",
       avg.apk > 0 ? apk / Math.max(apk, avg.apk) : 0, "avg " + f0(avg.apk) + " m"));
-  }
-  if (me) {
-    var tot = sum.low + sum.mod + sum.high;
-    var zones = zonesEl([
-      { label: "This run", low: me.zones.low, mod: me.zones.mod, high: me.zones.high },
-      { label: "Your average", low: sum.low / tot, mod: sum.mod / tot, high: sum.high / tot }
-    ]);
-    zones.classList.add("cmp-zones");
-    box.appendChild(zones);
-    var note = me.zoneSource === "TimeSeriesZones"
-      ? "Zones from the recorded heart-rate time series" + (me.drift !== null ? "; heart-rate drift " + (Math.round(me.drift * 10) / 10) + " % over the run." : ".")
-      : "Zones estimated from this run's average and spread of heart rate (no time series recorded).";
-    box.appendChild(el("p", "cmp-note", note + " Reference max heart rate " + Math.round(ctx.ref) + " bpm."));
   }
   box.hidden = false;
 }
@@ -1220,46 +1242,39 @@ function appendProfileCta(box) {
   box.appendChild(cta);
 }
 
-// Advanced profile: the cluster label plus the five athlete features that place the runner in it,
-// each on a strip spanning all clustered runners (dot = you, dark tick = your pattern's mean,
-// light tick = the other pattern's mean).
+// Advanced profile: the cluster label and what it means, then the five athlete features that place
+// the runner in it. Each row: your value, your pattern's average, and a chip saying where you rank
+// among all clustered runners (green = better than most, rose = worse, grey = neither, e.g. heart rate).
 function drawAdvancedProfile(box, pp) {
-  cardHead(box, "My running profile", "Your pattern against other runners", null, "card__title--lg");
-  box.appendChild(el("p", "eyebrow", "Running pattern"));
   box.appendChild(el("p", "profile-name", pp.label + "."));
+  box.appendChild(el("p", "profile-text", pp.text));
   var r1 = function (x) { return (Math.round(x * 10) / 10).toFixed(1); };
+  var int = function (x) { return String(Math.round(x)); };
+  // [label, key, format, unit, word when higher, word when lower, higher is better (true/false/null = neutral)]
   var rows = [
-    ["Runs / week", "runsPerWeek", r1, ""],
-    ["Km / run", "kmPerRun", r1, " km"],
-    ["Pace", "pace", RunSummary.fmtPace, " /km"],
-    ["Avg. HR", "hr", function (x) { return String(Math.round(x)); }, " bpm"],
-    ["Beats / km", "beatsPerKm", function (x) { return String(Math.round(x)); }, ""]
+    ["Runs per week", "runsPerWeek", r1, "", "More often", "Less often", true],
+    ["Distance per run", "kmPerRun", r1, " km", "Further", "Shorter", true],
+    ["Average pace", "pace", RunSummary.fmtPace, " /km", "Slower", "Faster", false],
+    ["Average heart rate", "hr", int, " bpm", "Higher", "Lower", null],
+    ["Heartbeats per km", "beatsPerKm", int, "", "Less efficient", "More efficient", false]
   ];
   var list = el("div", "pf-list");
   rows.forEach(function (r) {
-    var k = r[1], lo = pp.lo[k], span = pp.hi[k] - lo || 1;
-    var at = function (v) { return Math.max(0, Math.min(100, (v - lo) / span * 100)) + "%"; };
+    var k = r[1], b = pp.below[k], higher = b >= 0.5, share = Math.round((higher ? b : 1 - b) * 100);
+    var tone = r[6] === null ? "" : (higher === r[6] ? " pf-chip--good" : " pf-chip--bad");
     var row = el("div", "pf-row");
-    row.appendChild(el("span", "pf-label", r[0]));
-    row.appendChild(el("span", "pf-val", r[2](pp.me[k]) + r[3]));
-    var track = el("div", "pf-track");
-    if (pp.other) { var o = el("i", "pf-tick pf-tick--other"); o.style.left = at(pp.other[k]); track.appendChild(o); }
-    var g = el("i", "pf-tick"); g.style.left = at(pp.group[k]); track.appendChild(g);
-    var me = el("i", "pf-me"); me.style.left = at(pp.me[k]); track.appendChild(me);
-    track.title = "You " + r[2](pp.me[k]) + r[3] + " · " + pp.label + " mean " + r[2](pp.group[k]) + r[3] +
-      (pp.other ? " · " + pp.otherLabel + " mean " + r[2](pp.other[k]) + r[3] : "");
-    row.appendChild(track);
+    var main = el("div", "pf-main");
+    main.appendChild(el("span", "pf-label", r[0]));
+    main.appendChild(el("span", "pf-val", r[2](pp.me[k]) + r[3]));
+    row.appendChild(main);
+    var side = el("div", "pf-side");
+    side.appendChild(el("span", "chip pf-chip" + tone, (higher ? r[4] : r[5]) + " than " + share + "%"));
+    side.appendChild(el("span", "pf-avg", "Pattern avg. " + r[2](pp.group[k]) + r[3]));
+    row.appendChild(side);
     list.appendChild(row);
   });
   box.appendChild(list);
-  var key = el("div", "pf-key");
-  key.appendChild(el("span", "", "")).appendChild(el("i", "pf-me"));
-  key.lastChild.appendChild(document.createTextNode("You"));
-  var kg = el("span"); kg.appendChild(el("i", "pf-tick")); kg.appendChild(document.createTextNode(pp.label + " (" + pp.groupSize + " runners)"));
-  key.appendChild(kg);
-  if (pp.other) { var ko = el("span"); ko.appendChild(el("i", "pf-tick pf-tick--other")); ko.appendChild(document.createTextNode(pp.otherLabel)); key.appendChild(ko); }
-  box.appendChild(key);
-  box.appendChild(el("p", "profile-text", "Pattern from k-means clustering of all runners on these features; strips span every clustered runner."));
+  box.appendChild(el("p", "pf-foot", "Chips compare you with all " + pp.total.toLocaleString("en") + " runners."));
   appendProfileCta(box);
   box.hidden = false;
 }
@@ -1404,6 +1419,7 @@ function ensureRunHistory() {
 
 // ---------- navigation ----------
 document.getElementById("main-nav").addEventListener("click", function (e) {
+  if (!isRunner(getSession())) return; // professional links are plain #hash links (see hashchange below)
   var a = e.target.closest("a[data-section]");
   if (!a) return;
   e.preventDefault();
@@ -1411,7 +1427,9 @@ document.getElementById("main-nav").addEventListener("click", function (e) {
 });
 if (typeof window !== "undefined" && window.addEventListener) {
   window.addEventListener("hashchange", function () {
-    if (isRunner(getSession())) showSection(sectionFromHash());
+    var session = getSession();
+    if (isRunner(session)) showSection(sectionFromHash());
+    else if (session && session.role && typeof ProWorkspace !== "undefined") ProWorkspace.route(session);
   });
 }
 

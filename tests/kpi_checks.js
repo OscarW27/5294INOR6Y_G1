@@ -259,19 +259,21 @@ check("KPI6 strain: expected HR from earlier-run line, residuals, flags, drift",
   assert.strictEqual(s.rows.filter(r => r.m.drift !== null).length, 1); // only the series run has drift
 });
 
-check("Triples: emitted predicates/individuals all exist in site/ontology.ttl", () => {
+check("Triples: emitted predicates/individuals all exist in site/ontology.ttl; KPIs are not ontology terms", () => {
   const ttl = fs.readFileSync(path.join(ROOT, "site/ontology.ttl"), "utf8");
   const preds = new Set(), objs = new Set();
   const collect = t => { preds.add(t.p); if (typeof t.o === "string" && t.o.indexOf("endo:") === 0 && !/^endo:(Athlete|Workout)_/.test(t.o)) objs.add(t.o); };
-  ctx.metrics.forEach(m => RS.metricTriples(m).forEach(collect));
   ctx.runs.forEach(r => RS.sessionTriples(r).forEach(collect));
-  ["startDate", "paceMinPerKm", "lowZoneShare", "moderateZoneShare", "highZoneShare", "zoneSource", "trainingLoad", "beatsPerKm", "hrDriftPct", "distanceKm", "runFocus"]
+  ["startDate", "distanceKm", "durationMinutes", "hrMean", "speedMean", "runFocus"]
     .forEach(p => { assert.ok(preds.has(p), p + " emitted"); });
   // the triples use the prefix endo: for the ontology's default namespace ":"
   preds.forEach(p => { if (p !== "rdf:type") assert.ok(new RegExp("^:" + p + " a ", "m").test(ttl), "ontology has :" + p); });
   objs.forEach(o => assert.ok(new RegExp("^:" + o.slice(5) + " a ", "m").test(ttl), "ontology has :" + o.slice(5)));
   assert.ok(objs.has("endo:Continuous") && objs.has("endo:StopAndGo"), "both run focus individuals used");
-  assert.ok(/^:ZoneSource a owl:Class/m.test(ttl));
+  // The ontology models the dataset (A4 data dictionary), not the dashboard's display values.
+  ["ZoneSource", "zoneSource", "lowZoneShare", "trainingLoad", "beatsPerKm", "paceMinPerKm", "hrDriftPct"]
+    .forEach(t => assert.ok(!new RegExp("^:" + t + " ", "m").test(ttl), "no KPI term :" + t));
+  assert.strictEqual(RS.metricTriples, undefined, "KPIs are no longer emitted as triples");
 });
 
 check("Wording: Beginner plain vs Expert compact; same runner, different text", () => {

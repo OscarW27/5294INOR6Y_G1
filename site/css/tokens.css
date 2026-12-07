@@ -143,6 +143,13 @@
 
   --status-neutral: var(--cat-unclassified);
   --status-warn: var(--cat-fartlek);
+  --status-warn-soft: rgba(217, 189, 121, 0.24); /* load spike / long gap chips (professional workspace) */
+  --status-warn-text: #6b5620;
+  /* Weekly-km heatmap (professional overview): --green-700 steps, validated ordinal (light end >= 2:1 on white) */
+  --seq-green-1: #a7bbab;
+  --seq-green-2: #88a18d;
+  --seq-green-3: #6a8b71;
+  --seq-green-4: #4e7656;
 
   /* Charts */
   --chart-grid: var(--ink-200);

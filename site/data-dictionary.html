@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data dictionary — Tempo</title>
+<meta name="description" content="Data dictionary of the labelled Endomondo running dataset behind Tempo: every athlete, run and time-series field with type, unit, allowed values and ontology term.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/tokens.css?v=20261130b">
+<link rel="stylesheet" href="css/components.css?v=20261207t">
+<style>
+  .dd-sub { color: var(--text-secondary); }
+  .dd table { border-collapse: collapse; width: 100%; font-size: var(--font-size-small); margin: var(--space-3) 0; background: var(--surface-card); }
+  .dd th, .dd td { border: var(--border-width) solid var(--border-subtle); padding: var(--space-2); text-align: left; vertical-align: top; }
+  .dd th { background: var(--surface-subtle); font-weight: 600; white-space: nowrap; }
+  .dd td:first-child, .dd td:last-child code { font-family: var(--font-mono); white-space: nowrap; }
+  .dd code { font-family: var(--font-mono); font-size: .92em; background: var(--surface-subtle); padding: 0 .2em; border-radius: var(--radius-sm); }
+  .dd p code, .dd dd code, .dd h3 code { overflow-wrap: anywhere; }
+  .dd pre { font-family: var(--font-mono); background: var(--surface-subtle); padding: var(--space-3); border-radius: var(--radius-sm); overflow-x: auto; font-size: var(--font-size-small); }
+  .dd dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); }
+  .dd dl.meta dt { font-weight: 600; }
+  .dd dl.meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .dd .wrap { overflow-x: auto; }
+  .dd svg { max-width: 100%; height: auto; }
+  @media (max-width: 600px) { .dd dl.meta { grid-template-columns: 1fr; } .dd dl.meta dd { margin-bottom: var(--space-2); } }
+  @media print { .back-link, .corner-links, .tech-label { display: none; } .dd tr { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<div class="shell">
+<div class="shell-main">
+<main class="page dd">
+<a class="back-link" href="technical.html"><img src="img/arrow-left.svg" width="19" height="19" alt="">Back to Technical</a>
+<h1>Data dictionary</h1>
+<p class="dd-sub"><b>Labelled Endomondo running dataset.</b> Course 5294INOR6Y, Group G1. Structured following the OSF guidance on data dictionaries. Describes <code>data/labelled_dataset.json</code>, the only input of the website.</p>
+
+<h2>1. Dataset overview</h2>
+<dl class="meta">
+  <dt>Title</dt><dd>Labelled Endomondo running dataset (<code>data/labelled_dataset.json</code>)</dd>
+  <dt>Source</dt><dd>Endomondo FitRec dataset, file <code>endomondoHR_proper.json</code> (Ni, Muhlstein and McAuley, 2019, <i>Modeling Heart Rate and Activity Data for Personalized Fitness Recommendation</i>, WWW '19, doi:10.1145/3308558.3313643). https://cseweb.ucsd.edu/~jmcauley/datasets/fitrec.html</dd>
+  <dt>Content</dt><dd>69,992 running workouts from 640 anonymous athletes, with summary features per run, aggregate features per athlete, and two k-means labels: a <b>run focus</b> per run and a <b>running pattern</b> per athlete. 120 runs also carry their full time series (500 samples each, 60,000 samples).</dd>
+  <dt>Time span</dt><dd>2006-03-26 to 2016-01-01 (run start times, UTC)</dd>
+  <dt>Preprocessing by the source</dt><dd>The source filtered abnormal workouts (e.g. overly large values, mismatching timestamps, abrupt GPS jumps) and derived some variables. Each workout has 500 samples.</dd>
+  <dt>Processing in this project</dt><dd>
+    1. <code>Analysis/Cleaned/cleaning.ipynb</code>: keep sport <code>run</code> and only athletes with at least 10 runs (167,783 workouts → 69,992 runs). <br>
+    2. <code>Analysis/analysis/RunFocus.ipynb</code>: per-run features from the GPS and heart-rate track; k-means (k = 2) on runs. <br>
+    3. <code>Analysis/analysis/Runningpattern.ipynb</code>: per-athlete aggregates of those features; k-means (k = 2) on athletes. <br>
+    4. <code>Analysis/labelled/labelling.ipynb</code>: names the clusters from their profile, nests runs under athletes, adds the time-series sample and writes this file.</dd>
+  <dt>Structure</dt><dd>One JSON object. <code>athletes</code> maps <code>user_id</code> to an athlete object; each athlete has <code>runs</code>, mapping <code>workout_id</code> to a run object; a sampled run has <code>series</code>. Keys are strings (JSON keys always are). See section 3.</dd>
+  <dt>Numbers</dt><dd>Run and athlete features are rounded to 3 decimals. Time-series values are rounded to 1–2 decimals.</dd>
+  <dt>Missing values</dt><dd><code>null</code>. Only the 2 athletes left out of the athlete clustering (missing or infinite features) have <code>running_pattern: null</code>; they have no athlete features apart from <code>gender</code>.</dd>
+  <dt>Known quality issues</dt><dd>Run features are computed from the raw samples and keep sensor and GPS glitches: heart rates outside 30–220 bpm (e.g. <code>hr_min</code> of −2,604) in about 1,000 runs, and impossible speeds or ratios when a GPS track jumps or stands still. The clustering clips each feature to its 1st–99th percentile, so these do not drive the labels. The website build (<code>scripts/build_site_data.py</code>) leaves heart-rate values outside 30–220 bpm empty.</dd>
+  <dt>Last checked</dt><dd>2026-12-07: all counts and value ranges re-computed from <code>data/labelled_dataset.json</code> and <code>site/data/*.csv</code>.</dd>
+  <dt>Encoding</dt><dd>UTF-8 JSON, about 24 MB, no indentation.</dd>
+</dl>
+
+<pre>{"athletes": {
+  "69": {"running_pattern": "Efficient &amp; consistent", "gender": "male", "workouts": 42, ...,
+         "runs": {"20253456": {"run_focus": "Continuous", "date": "2011-08-24 02:31:53", "distance_km": 5.46, ...},
+                  ...}},
+  ...}}</pre>
+
+<h2>2. Entity relationship diagram</h2>
+<p>Each athlete has 10 or more runs. 120 runs have 500 time-series samples; all other runs have none. Run focus and running pattern are labels with two values each, stored as plain text.</p>
+<div class="wrap">
+<svg viewBox="0 0 820 340" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="13" role="img" aria-label="ERD: ATHLETE one-to-many RUN, RUN one-to-zero-or-500 SAMPLE; RUN has a RUN_FOCUS label, ATHLETE has a RUNNING_PATTERN label">
+  <g fill="#fff" stroke="#222" stroke-width="1.5">
+    <rect x="10" y="40" width="190" height="160"/>
+    <rect x="300" y="40" width="220" height="200"/>
+    <rect x="640" y="40" width="170" height="134"/>
+    <rect x="10" y="250" width="190" height="80"/>
+    <rect x="300" y="270" width="220" height="62"/>
+  </g>
+  <g fill="#eee" stroke="#222" stroke-width="1.5">
+    <rect x="10" y="40" width="190" height="28"/>
+    <rect x="300" y="40" width="220" height="28"/>
+    <rect x="640" y="40" width="170" height="28"/>
+    <rect x="10" y="250" width="190" height="28"/>
+    <rect x="300" y="270" width="220" height="28"/>
+  </g>
+  <g font-weight="700" text-anchor="middle">
+    <text x="105" y="59">ATHLETE</text>
+    <text x="410" y="59">RUN</text>
+    <text x="725" y="59">SAMPLE</text>
+    <text x="105" y="269">RUNNING_PATTERN</text>
+    <text x="410" y="289">RUN_FOCUS</text>
+  </g>
+  <g font-family="ui-monospace, Consolas, monospace" font-size="12">
+    <text x="20" y="88">PK user_id</text>
+    <text x="20" y="106">FK running_pattern</text>
+    <text x="20" y="124">   gender, workouts</text>
+    <text x="20" y="142">   runs_per_week</text>
+    <text x="20" y="160">   median run features</text>
+    <text x="20" y="178">   efficiency, drift, ...</text>
+    <text x="20" y="196">   pattern_traits</text>
+    <text x="310" y="88">PK workout_id</text>
+    <text x="310" y="106">FK user_id</text>
+    <text x="310" y="124">FK run_focus</text>
+    <text x="310" y="142">   date, duration_min</text>
+    <text x="310" y="160">   distance_km, speed_kmh</text>
+    <text x="310" y="178">   altitude_gain_m</text>
+    <text x="310" y="196">   hr_mean/std/min/max</text>
+    <text x="310" y="214">   pacing features</text>
+    <text x="310" y="232">   series (optional)</text>
+    <text x="650" y="88">PK,FK workout_id</text>
+    <text x="650" y="106">PK    index 0-499</text>
+    <text x="650" y="124">      t_min</text>
+    <text x="650" y="142">      heart_rate</text>
+    <text x="650" y="160">      speed_kmh, altitude</text>
+    <text x="20" y="298">Efficient &amp; consistent</text>
+    <text x="20" y="316">Fast starter / developing</text>
+    <text x="310" y="318">Continuous | Stop-and-go</text>
+  </g>
+  <g stroke="#222" stroke-width="1.5" fill="none">
+    <!-- ATHLETE 1 to many RUN -->
+    <line x1="200" y1="85" x2="300" y2="85"/>
+    <line x1="212" y1="77" x2="212" y2="93"/><line x1="218" y1="77" x2="218" y2="93"/>
+    <line x1="286" y1="85" x2="300" y2="76"/><line x1="286" y1="85" x2="300" y2="94"/><line x1="280" y1="77" x2="280" y2="93"/>
+    <!-- RUN 1 to 0..500 SAMPLE -->
+    <line x1="520" y1="85" x2="640" y2="85"/>
+    <line x1="532" y1="77" x2="532" y2="93"/><line x1="538" y1="77" x2="538" y2="93"/>
+    <line x1="626" y1="85" x2="640" y2="76"/><line x1="626" y1="85" x2="640" y2="94"/><circle cx="616" cy="85" r="4" fill="#fff"/>
+    <!-- ATHLETE many to 1 RUNNING_PATTERN -->
+    <line x1="105" y1="200" x2="105" y2="250"/>
+    <line x1="97" y1="236" x2="113" y2="236"/><line x1="97" y1="242" x2="113" y2="242"/>
+    <!-- RUN many to 1 RUN_FOCUS -->
+    <line x1="410" y1="240" x2="410" y2="270"/>
+    <line x1="402" y1="256" x2="418" y2="256"/><line x1="402" y1="262" x2="418" y2="262"/>
+  </g>
+  <g font-size="12" fill="#444" text-anchor="middle">
+    <text x="250" y="72">has</text>
+    <text x="250" y="112">1 to 10..N</text>
+    <text x="580" y="72">has</text>
+    <text x="580" y="112">1 to 0 or 500</text>
+    <text x="150" y="228" text-anchor="start">labelled (0..1)</text>
+    <text x="425" y="258" text-anchor="start">labelled</text>
+  </g>
+</svg>
+</div>
+
+<h2>3. Variables</h2>
+<p>Columns follow the OSF data dictionary elements: variable name, readable name, data type, measurement unit, allowed values, definition, synonyms, and description. Allowed values give the range actually observed in the data. The last column names the matching term in the <a href="ontology.html">ontology</a> (version 3.0), which models exactly these fields; values the website computes for display (heart-rate zones, training load) are not part of the dataset or the ontology.</p>
+
+<h3>3.1 Athlete object: <code>athletes[user_id]</code> (640 athletes)</h3>
+<p>Key: <code>user_id</code>. Athlete features aggregate the athlete's run features (section 3.2) and were computed in <code>Runningpattern.ipynb</code>. Value ranges below are over the 638 clustered athletes.</p>
+<div class="wrap">
+<table>
+<thead><tr><th>Variable name</th><th>Readable name</th><th>Type</th><th>Unit</th><th>Allowed values</th><th>Definition</th><th>Synonyms</th><th>Description / notes</th><th>Ontology term</th></tr></thead>
+<tbody>
+<tr><td>user_id</td><td>Athlete ID</td><td>integer (as key string)</td><td>none</td><td>69 to 15,481,421; 640 distinct</td><td>Anonymous identifier of the athlete.</td><td>userId, athlete, user</td><td>Key of the <code>athletes</code> object. <code>userId</code> in the source.</td><td><code>:userId</code></td></tr>
+<tr><td>running_pattern</td><td>Running pattern</td><td>categorical</td><td>none</td><td><code>Efficient &amp; consistent</code> (368), <code>Fast starter / developing</code> (270), <code>null</code> (2)</td><td>Athlete-level k-means label (k = 2) over the athlete features below.</td><td>athlete profile, cluster</td><td>Machine-learning label. Named from the cluster profile: the cluster with the higher median <code>efficiency</code> is "Efficient &amp; consistent". Matches <code>:RunningPattern</code> in the ontology.</td><td><code>:hasRunningPattern</code></td></tr>
+<tr><td>gender</td><td>Gender</td><td>categorical</td><td>none</td><td><code>male</code> (570), <code>female</code> (62), <code>unknown</code> (8)</td><td>Gender as recorded in the source.</td><td>sex</td><td>Not used for clustering.</td><td><code>:gender</code></td></tr>
+<tr><td>workouts</td><td>Number of runs</td><td>integer</td><td>count</td><td>10 to 1,168</td><td>Runs of this athlete in the dataset.</td><td>sessions</td><td>At least 10 by construction (cleaning step).</td><td><code>:workoutCount</code></td></tr>
+<tr><td>runs_per_week</td><td>Run frequency</td><td>decimal</td><td>runs per week</td><td>0.069 to 7.778</td><td>Runs divided by the weeks between the first and last run (at least 1 week).</td><td>frequency</td><td>Clustering feature.</td><td><code>:runsPerWeek</code></td></tr>
+<tr><td>distance_km</td><td>Typical distance</td><td>decimal</td><td>km</td><td>2.279 to 50.947</td><td>Median <code>distance_km</code> of the athlete's runs.</td><td>&ndash;</td><td>Clustering feature.</td><td><code>:typicalDistanceKm</code></td></tr>
+<tr><td>long_run_km</td><td>Long-run distance</td><td>decimal</td><td>km</td><td>3.166 to 71.796</td><td>90th percentile of the athlete's run distances.</td><td>long run</td><td>Clustering feature.</td><td><code>:longRunKm</code></td></tr>
+<tr><td>duration_min</td><td>Typical duration</td><td>decimal</td><td>minutes</td><td>17.05 to 141.4</td><td>Median run duration.</td><td>&ndash;</td><td>Clustering feature.</td><td><code>:typicalDurationMinutes</code></td></tr>
+<tr><td>speed_kmh</td><td>Typical speed</td><td>decimal</td><td>km/h</td><td>5.448 to 24.903</td><td>Median run speed.</td><td>pace</td><td>Clustering feature.</td><td><code>:typicalSpeed</code></td></tr>
+<tr><td>hr_mean</td><td>Typical heart rate</td><td>decimal</td><td>BPM</td><td>103.849 to 178.316</td><td>Median of the runs' mean heart rate.</td><td>average HR</td><td>Clustering feature.</td><td><code>:typicalHrMean</code></td></tr>
+<tr><td>rel_intensity</td><td>Relative intensity</td><td>decimal</td><td>ratio</td><td>0.562 to 0.924</td><td>Median run <code>hr_mean</code> divided by the 95th percentile of the runs' <code>hr_max</code>.</td><td>%HRmax</td><td>Clustering feature. Stand-in for the unknown personal maximum heart rate.</td><td><code>:relativeIntensity</code></td></tr>
+<tr><td>efficiency</td><td>Running efficiency</td><td>decimal</td><td>km/h per 100 bpm</td><td>3.888 to 17.294</td><td>Median of 100 × <code>speed_kmh</code> / <code>hr_mean</code> over the runs.</td><td>speed per heartbeat</td><td>Clustering feature; separates the two running patterns most.</td><td><code>:efficiency</code></td></tr>
+<tr><td>speed_cv</td><td>Pace variation</td><td>decimal</td><td>ratio</td><td>0.079 to 0.582</td><td>Median of the runs' <code>speed_cv</code>.</td><td>&ndash;</td><td>Clustering feature.</td><td><code>:medianSpeedCv</code></td></tr>
+<tr><td>opening_pace_ratio</td><td>Opening pace ratio</td><td>decimal</td><td>ratio</td><td>0.63 to 1.186</td><td>Median of the runs' <code>opening_pace_ratio</code>.</td><td>start pace</td><td>Clustering feature. Above 1 = starts faster than the rest of the run.</td><td><code>:medianOpeningPaceRatio</code></td></tr>
+<tr><td>frac_slow</td><td>Share of slow stretches</td><td>decimal</td><td>fraction</td><td>0.006 to 0.331</td><td>Median of the runs' <code>frac_slow</code>.</td><td>&ndash;</td><td>Clustering feature.</td><td><code>:medianFracSlow</code></td></tr>
+<tr><td>cardiac_drift_pct</td><td>Cardiac drift</td><td>decimal</td><td>percent</td><td>&minus;9.065 to 17.796</td><td>Median of the runs' <code>cardiac_drift_pct</code>.</td><td>HR drift</td><td>Clustering feature.</td><td><code>:medianCardiacDriftPct</code></td></tr>
+<tr><td>climb_m_per_km</td><td>Climb per km</td><td>decimal</td><td>m per km</td><td>0.81 to 55.669</td><td>Total altitude gain divided by total distance over all runs.</td><td>hilliness</td><td>Clustering feature.</td><td><code>:climbPerKm</code></td></tr>
+<tr><td>pattern_traits</td><td>Pattern traits</td><td>text</td><td>none</td><td><code>efficient, fast, long runs</code> (368), <code>inefficient, slow, short runs</code> (270)</td><td>The three features where the athlete's <b>cluster</b> differs most from the average athlete, in words.</td><td>&ndash;</td><td>Describes the cluster, not the individual athlete.</td><td>not modelled (describes the cluster, not the athlete)</td></tr>
+<tr><td>runs</td><td>Runs</td><td>object</td><td>none</td><td>10 to 1,168 entries</td><td>The athlete's runs, keyed by <code>workout_id</code>.</td><td>workouts</td><td>See section 3.2.</td><td><code>:hasWorkout</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>3.2 Run object: <code>athletes[user_id].runs[workout_id]</code> (69,992 runs)</h3>
+<p>Key: <code>workout_id</code>. Features computed in <code>RunFocus.ipynb</code> from the raw samples of the run. Per-step speed = haversine distance between consecutive GPS points / time between them, clipped to 0–40 km/h.</p>
+<div class="wrap">
+<table>
+<thead><tr><th>Variable name</th><th>Readable name</th><th>Type</th><th>Unit</th><th>Allowed values</th><th>Definition</th><th>Synonyms</th><th>Description / notes</th><th>Ontology term</th></tr></thead>
+<tbody>
+<tr><td>workout_id</td><td>Workout ID</td><td>integer (as key string)</td><td>none</td><td>1,704,139 to 665,294,454; unique</td><td>Identifier of a single run.</td><td>id, session id</td><td>Key of the <code>runs</code> object. <code>id</code> in the source.</td><td><code>:workoutId</code></td></tr>
+<tr><td>run_focus</td><td>Run focus</td><td>categorical</td><td>none</td><td><code>Continuous</code> (56,722), <code>Stop-and-go</code> (13,270)</td><td>Run-level k-means label (k = 2) over the run features.</td><td>run type, cluster</td><td>Machine-learning label. The cluster with the higher median <code>frac_slow</code> is "Stop-and-go". Matches <code>:RunFocus</code> in the ontology.</td><td><code>:runFocus</code></td></tr>
+<tr><td>date</td><td>Start time</td><td>datetime (text)</td><td>UTC, <code>YYYY-MM-DD HH:MM:SS</code></td><td>2006-03-26 16:58:21 to 2016-01-01 13:00:09</td><td>Time of the first sample.</td><td>start date</td><td>From the first <code>timestamp</code> (Unix seconds).</td><td><code>:startDate</code> (date part)</td></tr>
+<tr><td>duration_min</td><td>Duration</td><td>decimal</td><td>minutes</td><td>0.533 to 299.783</td><td>Last minus first timestamp.</td><td>elapsed time</td><td>Clustering feature.</td><td><code>:durationMinutes</code></td></tr>
+<tr><td>distance_km</td><td>Distance</td><td>decimal</td><td>km</td><td>0 to 172.39</td><td>Sum of the per-step haversine distances.</td><td>&ndash;</td><td>Clustering feature. Extreme values come from GPS jumps.</td><td><code>:distanceKm</code></td></tr>
+<tr><td>speed_kmh</td><td>Average speed</td><td>decimal</td><td>km/h</td><td>0 to 1,232.5</td><td><code>distance_km</code> / duration in hours.</td><td>pace</td><td>Clustering feature. Not clipped, so a GPS jump in a very short run gives impossible values (median 10.7).</td><td><code>:speedMean</code></td></tr>
+<tr><td>altitude_gain_m</td><td>Elevation gain</td><td>decimal</td><td>metres</td><td>0 to 7,141.6</td><td>Sum of the positive altitude changes between samples.</td><td>total ascent, climb</td><td>Clustering feature. Altitude noise adds to it.</td><td><code>:altitudeGain</code></td></tr>
+<tr><td>hr_mean</td><td>Mean heart rate</td><td>decimal</td><td>BPM</td><td>&minus;800.8 to 210.2 (median 147.7)</td><td>Average of the heart-rate samples.</td><td>average HR</td><td>Clustering feature. Negative values are sensor glitches.</td><td><code>:hrMean</code></td></tr>
+<tr><td>hr_std</td><td>Heart-rate standard deviation</td><td>decimal</td><td>BPM</td><td>0 to 890.3 (median 10.7)</td><td>Standard deviation of the heart-rate samples.</td><td>HR variability</td><td>Not clustered; used by the website's heart-rate zone estimate.</td><td><code>:hrStd</code></td></tr>
+<tr><td>hr_min</td><td>Minimum heart rate</td><td>decimal</td><td>BPM</td><td>&minus;2,604 to 194 (median 85)</td><td>Lowest heart-rate sample.</td><td>&ndash;</td><td>Not clustered; used by the website.</td><td><code>:hrMin</code></td></tr>
+<tr><td>hr_max</td><td>Maximum heart rate</td><td>decimal</td><td>BPM</td><td>&minus;135 to 240 (median 169)</td><td>Highest heart-rate sample.</td><td>peak HR</td><td>Clustering feature. About 920 runs exceed 220 bpm.</td><td><code>:hrMax</code></td></tr>
+<tr><td>speed_cv</td><td>Pace variation</td><td>decimal</td><td>ratio</td><td>0 to 16.19 (median 0.166)</td><td>Standard deviation / mean of the per-step speed.</td><td>coefficient of variation</td><td>Clustering feature.</td><td><code>:speedCv</code></td></tr>
+<tr><td>opening_pace_ratio</td><td>Opening pace ratio</td><td>decimal</td><td>ratio</td><td>0 to 8.1 million (median 0.987)</td><td>Mean speed of the first 15 % of steps / mean speed of the rest.</td><td>start pace</td><td>Clustering feature. Huge values when the rest of the run has (almost) no movement.</td><td><code>:openingPaceRatio</code></td></tr>
+<tr><td>split_ratio</td><td>Split ratio</td><td>decimal</td><td>ratio</td><td>0 to 12.1 million (median 1.002)</td><td>Mean speed of the second half / first half of the steps.</td><td>negative split</td><td>Clustering feature. Below 1 = slower second half.</td><td><code>:splitRatio</code></td></tr>
+<tr><td>frac_slow</td><td>Share of slow stretches</td><td>decimal</td><td>fraction</td><td>0 to 0.499 (median 0.046)</td><td>Share of steps slower than 0.75 × the run's median step speed.</td><td>stops, walk breaks</td><td>Clustering feature; separates the two run focus labels most.</td><td><code>:fracSlow</code></td></tr>
+<tr><td>cardiac_drift_pct</td><td>Cardiac drift</td><td>decimal</td><td>percent</td><td>&minus;8.3 million to 100 (median 4.4)</td><td>Drop of speed per heartbeat (speed / HR per step) from the first to the second half, as a percentage of the first half.</td><td>HR drift, decoupling</td><td>Clustering feature. Extreme values come from glitches.</td><td><code>:cardiacDriftPct</code></td></tr>
+<tr><td>series</td><td>Time series</td><td>object</td><td>none</td><td>present for 120 runs (60 per run focus)</td><td>The run's full samples, see section 3.3.</td><td>&ndash;</td><td>Random sample (seed 42), for the website's time-series KPIs.</td><td><code>:hasTelemetryPoint</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>3.3 Time series: <code>runs[workout_id].series</code> (120 runs × 500 samples = 60,000 samples)</h3>
+<p>Four parallel lists of 500 values, one entry per sample. The position in the list is the sample index (0–499); in the ontology each sample is a <code>:TelemetryPoint</code> with <code>:sequenceIndex</code>.</p>
+<div class="wrap">
+<table>
+<thead><tr><th>Variable name</th><th>Readable name</th><th>Type</th><th>Unit</th><th>Allowed values</th><th>Definition</th><th>Synonyms</th><th>Description / notes</th><th>Ontology term</th></tr></thead>
+<tbody>
+<tr><td>t_min</td><td>Elapsed time</td><td>list of decimal</td><td>minutes</td><td>0 to 242.85</td><td>Time since the first sample.</td><td>time offset</td><td>Gaps between samples are not constant. Rounded to 2 decimals.</td><td><code>sosa:phenomenonTime</code> (start + t_min)</td></tr>
+<tr><td>heart_rate</td><td>Heart rate</td><td>list of decimal</td><td>BPM</td><td>41 to 238</td><td>Heart rate as recorded.</td><td>HR, pulse</td><td>Not smoothed.</td><td><code>sosa:Observation</code> of :HeartRate</td></tr>
+<tr><td>speed_kmh</td><td>Speed</td><td>list of decimal</td><td>km/h</td><td>0 to 40</td><td>Per-step GPS speed ending at this sample, smoothed with a centred 5-sample rolling mean.</td><td>velocity</td><td>The source has no reliable speed column, so it is derived from latitude/longitude.</td><td><code>sosa:Observation</code> of :Speed</td></tr>
+<tr><td>altitude</td><td>Altitude</td><td>list of decimal</td><td>metres</td><td>&minus;83.2 to 5,409.6</td><td>Altitude as recorded.</td><td>elevation</td><td>Extreme values are likely GPS or device errors.</td><td><code>sosa:Observation</code> of :Altitude</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>4. Website files derived from this dataset</h2>
+<p><code>scripts/build_site_data.py</code> turns this file into three comma-separated, UTF-8 CSV files in <code>site/data/</code> (header row, <code>.</code> as decimal separator, empty cell = missing). Heart-rate values outside 30–220 bpm are left empty, and a run's <code>hr_std</code> is left empty when one of its heart-rate values was.</p>
+<div class="wrap">
+<table>
+<thead><tr><th>File</th><th>Grain</th><th>Columns (dataset field)</th></tr></thead>
+<tbody>
+<tr><td>workouts.csv</td><td>1 row per run (69,992)</td><td><code>workout_id</code>, <code>user_id</code>, <code>start_date</code> (date part of <code>date</code>), <code>duration_min</code>, <code>hr_mean</code>, <code>hr_std</code>, <code>hr_min</code>, <code>hr_max</code>, <code>speed_mean</code> (<code>speed_kmh</code>), <code>altitude_gain</code> (<code>altitude_gain_m</code>), <code>distance_km</code>, <code>run_focus</code></td></tr>
+<tr><td>users.csv</td><td>1 row per athlete (640)</td><td><code>user_id</code>, <code>workouts</code>, <code>total_km</code>, <code>total_hours</code>, <code>hr_mean</code>, <code>hr_max</code>, <code>speed_mean</code>, <code>first_date</code>, <code>last_date</code> (aggregated from <code>workouts.csv</code>), <code>running_pattern</code></td></tr>
+<tr><td>timeseries.csv</td><td>1 row per sample (120 runs, 59,951 rows)</td><td><code>workout_id</code>, <code>t_min</code>, <code>heart_rate</code>, <code>speed</code> (<code>speed_kmh</code>), <code>altitude</code>; samples with a heart rate outside 30–220 bpm are dropped</td></tr>
+</tbody>
+</table>
+</div>
+</main>
+</div>
+</div>
+
+<span class="tech-label">Technical</span>
+
+<nav class="corner-links" aria-label="Info">
+  <a href="privacy.html">Privacy</a>
+  <a href="technical.html">Technical</a>
+</nav>
+</body>
+</html>

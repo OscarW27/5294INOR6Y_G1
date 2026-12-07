@@ -4,9 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings — Tempo</title>
-<link rel="stylesheet" href="css/tokens.css?v=20261130">
-<link rel="stylesheet" href="css/components.css?v=20261203r">
-<script src="sidebar.js?v=20261203"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/tokens.css?v=20261207p">
+<link rel="stylesheet" href="css/components.css?v=20261207t">
+<script src="sidebar.js?v=20261207q"></script>
 </head>
 <body>
 
@@ -23,6 +26,8 @@
   <nav class="side-nav" aria-label="Site">
     <a href="index.html"><i class="nav-icon nav-icon--overview" aria-hidden="true"></i><span class="nav-label">Overview</span></a>
     <a href="index.html#history" data-runner-only hidden><i class="nav-icon nav-icon--activity" aria-hidden="true"></i><span class="nav-label">Activities</span></a>
+    <a href="index.html#athletes" data-pro-only hidden><i class="nav-icon nav-icon--athletes" aria-hidden="true"></i><span class="nav-label">Athletes</span></a>
+    <a href="index.html#activities" data-pro-only hidden><i class="nav-icon nav-icon--activity" aria-hidden="true"></i><span class="nav-label">Activities</span></a>
   </nav>
   <nav class="side-nav side-nav--bottom" aria-label="Account">
     <a href="settings.html" aria-current="page" class="active"><i class="nav-icon nav-icon--settings" aria-hidden="true"></i><span class="nav-label">Settings</span></a>
@@ -39,30 +44,77 @@
 <main class="page">
 
   <div class="page-head">
-    <div><h1>Settings<span class="dot">.</span></h1></div>
+    <div>
+      <h1>Settings<span class="dot">.</span></h1>
+      <p>Manage your profile, how Tempo looks to you, and your data.</p>
+    </div>
   </div>
 
-  <section class="card">
-    <h2 class="card__title">Profile</h2>
-    <p class="card__text">To be filled in.</p>
-    <label class="field-label" for="settings-name">Display name</label>
-    <input class="text-input" id="settings-name" type="text" placeholder="Your name">
-  </section>
-
-  <section class="card">
-    <h2 class="card__title">Preferences</h2>
-    <p class="card__text">To be filled in.</p>
-    <div class="persona-tabs" role="group" aria-label="Default view">
-      <button type="button" aria-pressed="true">Basic</button>
-      <button type="button" aria-pressed="false">Advanced</button>
+  <section class="card settings-card">
+    <div class="card__head">
+      <div>
+        <h2 class="card__title">Profile</h2>
+        <p class="card__sub">How you appear in Tempo.</p>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <label class="setting-row__label" for="settings-name">Display name</label>
+        <p class="setting-row__hint">Shown in the sidebar and on your overview.</p>
+      </div>
+      <div class="setting-row__control">
+        <input class="text-input" id="settings-name" type="text" placeholder="Your name" autocomplete="name">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn--ghost">Reset</button>
+      <button type="button" class="btn btn--primary">Save changes</button>
     </div>
   </section>
 
-  <section class="card">
-    <h2 class="card__title">Privacy</h2>
-    <p class="card__text">To be filled in.</p>
-    <button type="button" class="btn btn--primary">Save changes</button>
-    <button type="button" class="btn btn--ghost">Reset</button>
+  <section class="card settings-card" data-mode-section hidden>
+    <div class="card__head">
+      <div>
+        <h2 class="card__title">Preferences</h2>
+        <p class="card__sub">Changes apply straight away.</p>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <span class="setting-row__label" id="settings-view-label">Dashboard view</span>
+        <p class="setting-row__hint">Basic keeps it simple; Advanced shows every metric. Same as the switch in the sidebar.</p>
+      </div>
+      <div class="setting-row__control">
+        <div class="persona-tabs" data-mode-switch role="group" aria-labelledby="settings-view-label">
+          <button type="button" data-mode="Beginner" aria-pressed="false">Basic</button>
+          <button type="button" data-mode="Expert" aria-pressed="false">Advanced</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card settings-card">
+    <div class="card__head">
+      <div>
+        <h2 class="card__title">Privacy</h2>
+        <p class="card__sub">What Tempo keeps and where.</p>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <span class="setting-row__label">Data on this device</span>
+        <p class="setting-row__hint">Your session and preferences are stored in this browser only. Logging out clears them.</p>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <span class="setting-row__label">Privacy statement</span>
+        <p class="setting-row__hint">How we handle your running data.</p>
+      </div>
+      <div class="setting-row__control">
+        <a class="link-arrow" href="privacy.html">Read statement ↗</a>
+      </div>
+    </div>
   </section>
 
 </main>
