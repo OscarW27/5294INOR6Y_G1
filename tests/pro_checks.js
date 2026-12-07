@@ -161,6 +161,20 @@ check("splits: synthetic run, 10 min at 12 km/h then 10 min at 10 km/h", () => {
   near(sp.halves[1].pace, ((2 - half) * 5 + (10 / 6) * 6) / half, 1e-9);
 });
 
+check("binSeries: time bins average every field; a real trace gives about the requested number of bins", () => {
+  const s = [];
+  for (let t = 0; t < 20; t += 0.5) s.push([t, t < 10 ? 150 : 160, t < 10 ? 12 : 10, t]);
+  const b = PW.binSeries(s, 4);
+  assert.strictEqual(b.length, 4);
+  near(b[0][1], 150, 1e-9); near(b[3][1], 160, 1e-9);
+  near(b[0][2], 12, 1e-9); near(b[3][2], 10, 1e-9);
+  b.forEach(q => near(q[0], q[3], 1e-9));                         // time and altitude (= t) average alike
+  const real = ts[PW.activityRows(coach.concat(medical), { period: "all", show: "series" })[0].m.id];
+  const rb = PW.binSeries(real, 30);
+  assert.ok(rb.length <= 30 && rb.length >= 25, "bins: " + rb.length);
+  near(rb.reduce((a, q) => a + q[0], 0) / rb.length, rb[0][0] + (rb[rb.length - 1][0] - rb[0][0]) / 2, 2);
+});
+
 // Over all 120 series runs the GPS-integrated distance is off by a median +0.5 % (range -30 % .. +168 %: GPS glitches).
 // Of the supervised athletes' 10 series runs, 9 are within 2.1 %; run 314966702 is +6.6 %, so its Splits card shows
 // the "> 5 %: treat these splits with care" warning.
